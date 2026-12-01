@@ -24,3 +24,9 @@
   for = "/*.js"
   [headers.values]
     Cache-Control = "public, max-age=0, must-revalidate"
+
+# Temporary: lets Meta Ads Manager (in the browser) fetch the ad files from a deploy preview.
+[[headers]]
+  for = "/ads/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
