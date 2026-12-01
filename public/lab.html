@@ -67,7 +67,7 @@
   let tests = [];
   let timer = null;
 
-  $("#style").innerHTML = [["engraved", "Engraved"], ["studio", "Studio"], ["studio-hand", "Studio (subtle hand-drawn)"], ["heritage", "Heritage"]]
+  $("#style").innerHTML = [["engraved", "Engraved"], ["studio", "Studio"], ["studio-hand", "Studio (more hand-drawn)"], ["heritage", "Heritage"]]
     .map(([v, n]) => `<option value="${v}">${n}</option>`).join("");
 
   async function api(method, body, json) {
