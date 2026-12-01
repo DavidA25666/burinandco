@@ -41,8 +41,21 @@ export const STYLES: Partial<Record<StyleId, Style>> = {
   },
 };
 
-export const LAB_STYLES: Record<StyleId, Style> = {
+// Lab-only candidate: Studio pushed further toward a hand-made drawing, so it reads as art
+// rather than a filtered photo with the background removed. Compare it with Studio in /lab.html.
+// Customers never see it until it replaces Studio in STYLES.
+const STUDIO_HAND: Style = {
+  name: "Studio (more hand-drawn)",
+  blurb: "Studio, with visible marker strokes and pencil construction.",
+  intro: "Turn the {subject} in this photo into an original hand-drawn presentation rendering by a world-class automotive designer: professional alcohol marker, colored pencil and white gouache on smooth bright-white bristol board. It must be unmistakably a drawing made by hand, a signed original worth thousands of dollars, never a photograph or a traced photo.",
+  prompt: "the {subject} is the entire focus, drawn with confident black ink outlines that taper and vary in weight, plus clearly visible light-blue and red colored-pencil perspective and construction lines that cross the body and extend well past its edges. Color the {subject} in its true colors from the photo with broad, directional alcohol-marker strokes that follow the curves of each panel; the individual strokes and their overlaps stay visible, and bare white paper shows through on the brightest planes. Do not copy the photo's real reflections of trees, buildings, garages, lights or the photographer: replace them with simple, stylized studio reflections (a dark horizon band, a pale sky gradient, crisp white gouache highlights along the body lines and a few starburst glints). Glass is dark and simplified. Wheels, tires, chrome, badges, lights and grille are drawn precisely but with the same marker-and-ink hand, not photographic. Toward the lower body and tires the marker work loosens slightly and lets more paper show",
+  setting: "Show the {subject} complete and centered on clean, bright white paper with generous empty margins all around. The only things besides the {subject} are a soft grey marker shadow directly beneath it and a few quick ground-plane pencil lines. The background is otherwise blank white: no streaks, swooshes, color swipes, splashes, gradients, scenery or backdrop.",
+  finish: "No text, lettering, signature, logo, border or frame. Keep the {subject} exact: do not lower, widen, restyle, customize or exaggerate it. Not a photograph, not a photo filter, not a photo with the background removed, not a 3D render, not a cartoon, not a watercolor.",
+};
+
+export const LAB_STYLES: Record<string, Style> = {
   ...(STYLES as Record<StyleId, Style>),
+  "studio-hand": STUDIO_HAND,
 };
 
 // Retired styles stay so old orders and tests still read correctly.
