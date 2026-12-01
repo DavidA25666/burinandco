@@ -4,5 +4,6 @@ Disallow: /lab.html
 Disallow: /proof.html
 Disallow: /thanks.html
 Disallow: /api/
+Disallow: /social/
 
 Sitemap: https://burinandco.com/sitemap.xml
