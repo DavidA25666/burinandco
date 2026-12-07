@@ -5,6 +5,7 @@ import { triggerRender, triggerPrintFile } from "./render-trigger.mts";
 import { sendEmail, button, esc } from "./email.mts";
 import { SIZES, FRAMES, styleInfo, customerSubject } from "./catalog.mts";
 import { cleanCaption } from "./caption.mts";
+import { warmProofImage } from "./proof-image.mts";
 import { createFinerworksOrder, finerworksCode, codeEnvName, fetchFinerworksStatus } from "./finerworks.mts";
 import { refundPayment, paymentFee } from "./stripe.mts";
 import { aiSpendThisMonth, getSettings } from "./ops-store.mts";
@@ -128,6 +129,8 @@ export async function runOrderAction(origin: string, action: string, order: Orde
     case "send_proof": {
       const version = order.renders.length;
       if (!version) refuse("There's no rendering to send yet.");
+      // Make the proof image now, so the link in the email opens instantly.
+      await warmProofImage(order);
       const sent = await sendEmail(proofEmail(origin, order, note));
       if (!sent) refuse("The email didn't send. Check RESEND_API_KEY and FROM_EMAIL in Netlify.", "email_failed", 502);
       order.status = "proof_sent";
@@ -202,6 +205,7 @@ export async function runOrderAction(origin: string, action: string, order: Orde
       if (caption) order.caption = caption; else delete order.caption;
       log(order, caption ? `Caption set to "${caption}"` : "Caption removed");
       await saveOrder(order);
+      if (order.status === "proof_sent") await warmProofImage(order);
       return { order, message: caption ? `Caption set to "${caption}". Make the print file again if one exists.` : "Caption removed." };
     }
 
