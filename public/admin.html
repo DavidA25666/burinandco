@@ -142,7 +142,7 @@
     const a = o.shipping?.address;
     const lastReq = o.changeRequests.at(-1);
     const canSendProof = n > 0 && ["needs_review", "proof_sent", "changes_requested"].includes(o.status);
-    const canRegen = !["rendering", "sent_to_print", "awaiting_payment", "awaiting_card"].includes(o.status);
+    const canRegen = !["rendering", "sent_to_print", "awaiting_payment"].includes(o.status);
     const canPrint = o.status !== "sent_to_print" && n > 0;
     const canFw = canPrint && o.paid && !o.printFileProblem && !!o.finerworksCode;
     const fw = o.finerworks;
@@ -178,7 +178,8 @@
         <h3>Regenerate</h3>
         <p class="hint">Describe what to fix. ${lastReq && o.status === "changes_requested" ? "The customer's request is filled in for you." : ""}</p>
         <textarea id="adj" placeholder="For example: the wheels have five spokes, not ten; remove the extra mirror.">${o.status === "changes_requested" && lastReq ? esc(lastReq.note) : ""}</textarea>
-        <div class="actions"><button class="btn secondary" data-act="regenerate" ${canRegen ? "" : "disabled"}>Regenerate</button></div>
+        ${o.status === "awaiting_card" ? `<p class="hint"><strong>No card saved: this person left at the card page.</strong> Rendering gives them a free proof. On the proof page they pick the size and frame, then pay on a Stripe page.</p>` : ""}
+        <div class="actions"><button class="btn secondary" data-act="regenerate" ${canRegen ? "" : "disabled"}>${o.status === "awaiting_card" ? "Render free proof" : n ? "Regenerate" : "Render"}</button></div>
       </div>
 
       <div class="box">
@@ -191,6 +192,8 @@
       <div class="box">
         <h3>Send proof to customer</h3>
         <p class="hint">Emails ${esc(o.customer.email)} a link to approve the newest version (v${n || "–"}) or request changes.</p>
+        <label class="label" for="proof-note">Personal note <span class="hint">Optional. Replaces the standard opening line. The email starts with "${esc(o.customer.name.split(" ")[0])},"</span></label>
+        <textarea id="proof-note" maxlength="2000" placeholder="Leave empty for the standard email."></textarea>
         <div class="actions"><button class="btn" data-act="send_proof" ${canSendProof ? "" : "disabled"}>Send proof v${n || ""}</button></div>
       </div>
 
@@ -231,6 +234,7 @@
     const body = { action, id: selected };
     if (action === "regenerate") body.note = $("#adj").value;
     if (action === "set_caption") body.note = $("#caption").value;
+    if (action === "send_proof") body.note = $("#proof-note")?.value || "";
     if (action === "mark_sent_to_print") {
       body.force = $("#force")?.checked || false;
       body.note = $("#print-ref")?.value || "";

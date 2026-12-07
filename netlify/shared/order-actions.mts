@@ -38,7 +38,7 @@ export interface ActionParams { note?: string | null; force?: boolean; amountCen
 export const ORDER_ACTIONS = ["regenerate", "send_proof", "prepare_print", "send_to_finerworks", "mark_sent_to_print", "set_caption", "archive", "retry_order", "refund_order", "resend_email", "mark_test", "refresh_status"] as const;
 export type OrderAction = typeof ORDER_ACTIONS[number];
 
-function proofEmail(origin: string, order: Order) {
+function proofEmail(origin: string, order: Order, personalNote?: string | null) {
   const link = `${origin}/proof.html?o=${order.id}&t=${sign(`proof:${order.id}`)}`;
   const first = esc(order.customer.name.split(" ")[0]);
   const subject = customerSubject(order.category);
@@ -49,10 +49,12 @@ function proofEmail(origin: string, order: Order) {
   const opening = askedForChanges ? "We've updated your portrait based on your notes."
     : updated ? `We've made an updated version of ${subject ? `the portrait of your ${subject}` : "your portrait"}.`
     : `${subject ? `The portrait of your ${subject}` : "Your portrait"} is ready for your review.`;
+  const note = String(personalNote ?? "").trim().slice(0, 2000);
   return {
     to: order.customer.email,
     subject: updated ? "Your updated Burin & Co. proof" : "Your Burin & Co. proof is ready",
-    html: `<p>${first},</p><p>${opening} Approve it and we'll print and frame it. If anything is off, tell us what to change.</p>${button(link, "Review your proof")}<p>${order.freeProof && !order.paidAt ? "On the proof page you choose the size, the frame and an optional line under the art, then pay when you approve. Changes cost nothing." : order.card ? `Your card is charged $${(order.price / 100).toFixed(2)} only when you approve. Changes cost nothing.` : "Nothing prints until you approve it."}</p><p>Burin &amp; Co.</p>`,
+    // A personal note from the dashboard replaces the standard opening (used for abandoned checkouts).
+    html: `<p>${first},</p>${note ? note.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("") : `<p>${opening} Approve it and we'll print and frame it. If anything is off, tell us what to change.</p>`}${button(link, "Review your proof")}<p>${order.freeProof && !order.paidAt ? "On the proof page you choose the size, the frame and an optional line under the art, then pay when you approve. Changes cost nothing." : order.card ? `Your card is charged $${(order.price / 100).toFixed(2)} only when you approve. Changes cost nothing.` : "Nothing prints until you approve it."}</p><p>Burin &amp; Co.</p>`,
   };
 }
 
@@ -110,7 +112,15 @@ export async function runOrderAction(origin: string, action: string, order: Orde
     case "regenerate": {
       if (order.status === "rendering") refuse("This order is already rendering.");
       if (order.status === "sent_to_print") refuse("This order has already gone to print.");
+      if (order.status === "awaiting_payment") refuse("This order hasn't been paid yet.");
       await aiAllowed();
+      // Someone who left at the card page can still get a free proof, but only when you start it here.
+      // They then pick the size and frame and pay on the proof page, like a free-proof order.
+      if (order.status === "awaiting_card") {
+        order.freeProof = true;
+        log(order, "Free proof started from the dashboard (no card saved)");
+        await saveOrder(order);
+      }
       await triggerRender(origin, order.id, String(note ?? "").trim() || null);
       return { order: { ...order, status: "rendering" }, message: "Regenerating. The new version shows up in a few minutes." };
     }
@@ -118,7 +128,7 @@ export async function runOrderAction(origin: string, action: string, order: Orde
     case "send_proof": {
       const version = order.renders.length;
       if (!version) refuse("There's no rendering to send yet.");
-      const sent = await sendEmail(proofEmail(origin, order));
+      const sent = await sendEmail(proofEmail(origin, order, note));
       if (!sent) refuse("The email didn't send. Check RESEND_API_KEY and FROM_EMAIL in Netlify.", "email_failed", 502);
       order.status = "proof_sent";
       order.proofSentAt ??= new Date().toISOString();
