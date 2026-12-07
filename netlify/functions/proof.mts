@@ -1,7 +1,7 @@
 import type { Config } from "@netlify/functions";
 import { getOrder, saveOrder, log } from "../shared/store.mts";
 import { verify } from "../shared/sign.mts";
-import { chargeSavedCard, createPaymentCheckout, StripeError } from "../shared/stripe.mts";
+import { chargeSavedCard, createPaymentCheckout, expireCheckout, StripeError } from "../shared/stripe.mts";
 import { notifyOwner, button, esc } from "../shared/email.mts";
 import { SIZES, FRAMES, styleInfo, customerSubject, RECEIPT_NAME, type SizeId, type FrameId } from "../shared/catalog.mts";
 import { getSettings } from "../shared/ops-store.mts";
@@ -21,8 +21,9 @@ export default async (req: Request) => {
   const origin = url.origin;
   const latest = order.renders.at(-1);
 
-  // Free proof: they choose the size, frame and caption on this page before paying.
-  const choosing = !!order.freeProof && !order.paidAt && order.status === "proof_sent";
+  // Free proof: they choose the size, frame and caption on this page before paying. Someone who
+  // approved but left the payment page (or comes back from a reminder) can still change them.
+  const choosing = !!order.freeProof && !order.paidAt && (order.status === "proof_sent" || order.status === "payment_due");
   const orderable = Object.entries(SIZES).filter(([, s]) => !s.retired);
 
   if (req.method === "GET") {
@@ -56,7 +57,7 @@ export default async (req: Request) => {
     });
   }
 
-  const awaiting = order.status === "proof_sent" || (order.status === "payment_due" && body.action === "approve");
+  const awaiting = order.status === "proof_sent" || (order.status === "payment_due" && (body.action === "approve" || choosing));
   if (!awaiting) {
     return Response.json({ error: "We already have your response to this proof. We'll email you if we need anything else." }, { status: 409 });
   }
@@ -100,6 +101,8 @@ export default async (req: Request) => {
     }
 
     if (order.status === "payment_due") {
+      // Only the newest payment page can be paid, so an old tab can't charge an earlier size or price.
+      if (order.checkoutSessionId) await expireCheckout(order.checkoutSessionId).catch(() => {});
       const session = await createPaymentCheckout({
         orderId: order.id, customer: order.card?.customer, email: order.customer.email, amount: order.price,
         productName: RECEIPT_NAME,
@@ -107,6 +110,7 @@ export default async (req: Request) => {
         successUrl: `${origin}/proof.html?o=${order.id}&t=${encodeURIComponent(token)}&session_id={CHECKOUT_SESSION_ID}`,
         cancelUrl: `${origin}/proof.html?o=${order.id}&t=${encodeURIComponent(token)}`,
       });
+      order.checkoutSessionId = session.id;
       await saveOrder(order);
       return Response.json({ status: order.status, checkoutUrl: session.url });
     }

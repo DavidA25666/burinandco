@@ -128,6 +128,7 @@
         const money = (c) => "$" + (c / 100).toLocaleString("en-US");
         panel.innerHTML = `<h1>Your ${esc(d.subject || "portrait")}, ready for review.</h1>
           <p class="lede">${esc(d.style)}${d.updatedFromNotes ? ". Updated with your notes." : "."} Look closely at every badge, line and window. The watermark is only on this preview; your print is clean, full resolution and on cotton rag.</p>
+          ${d.paymentDue ? `<p>You approved this proof. Your payment isn't finished yet, so you can still change the size, frame or line below before you pay.</p>` : ""}
           <div class="pick">
             <p class="label">Size</p>
             <div class="opts" id="sizes">${sizes.map((z) => `<label><input type="radio" name="size" value="${z.id}" ${z.id === d.sizeId ? "checked" : ""}> ${esc(z.name)} <span class="pr">${money(z.price)}</span></label>`).join("")}</div>
