@@ -54,8 +54,24 @@ describe("Search Console → HQ SEO block", () => {
 describe("Google tag", () => {
   it("site-config exposes GA4_MEASUREMENT_ID", async () => {
     env.set("GA4_MEASUREMENT_ID", "G-EF2GH3T386");
-    const json: any = await (await siteConfig()).json();
+    const json: any = await (await siteConfig(new Request("https://burinandco.com/api/site-config"), {} as any)).json();
     expect(json.ga4MeasurementId).toBe("G-EF2GH3T386");
+  });
+
+  it("site-config asks for opt-out consent only for US visitors", async () => {
+    const req = () => new Request("https://burinandco.com/api/site-config");
+    const us: any = await (await siteConfig(req(), { geo: { country: { code: "US" } } } as any)).json();
+    const it_: any = await (await siteConfig(req(), { geo: { country: { code: "IT" } } } as any)).json();
+    const unknown: any = await (await siteConfig(req(), {} as any)).json();
+    expect(us.consent).toBe("opt-out");
+    expect(it_.consent).toBe("opt-in");
+    expect(unknown.consent).toBe("opt-in");
+  });
+
+  it("consent.js honors Global Privacy Control", () => {
+    const js = readFileSync("public/consent.js", "utf8");
+    expect(js).toContain("navigator.globalPrivacyControl === true");
+    expect(js).toMatch(/cfg\.consent === "opt-out" && !gpc\(\)/);
   });
 
   it("consent.js loads Google only after Accept and never sends the proof token", () => {

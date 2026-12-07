@@ -1,6 +1,8 @@
-// Cookie consent, Meta Pixel, Google Analytics 4 and Microsoft Clarity. Nothing from Meta, Google
-// or Microsoft loads until the visitor clicks Accept (Google Consent Mode v2, "basic": the Google tag
-// isn't loaded at all before consent). The IDs come from /api/site-config (META_PIXEL_ID,
+// Cookie consent, Meta Pixel, Google Analytics 4 and Microsoft Clarity.
+// Outside the US (and when the country is unknown) nothing from Meta, Google or Microsoft loads until
+// the visitor clicks Accept. US visitors (site-config says consent "opt-out") get the tags by default,
+// with a notice and a clear "Don't track me" button; a browser sending Global Privacy Control
+// (navigator.globalPrivacyControl) is treated as "Don't track me" and nothing loads. The IDs come from /api/site-config (META_PIXEL_ID,
 // GA4_MEASUREMENT_ID, CLARITY_PROJECT_ID in Netlify); with none set, no banner shows and nothing loads.
 // Pages call window.bcTrack("ViewContent", {...}, eventId) with Meta event names; each event goes to
 // the Pixel and, renamed, to GA4. Events wait until a tag is loaded, and are dropped on Decline.
@@ -33,9 +35,17 @@
     }
   }
 
-  window.bcConsent = function () { return choice() === "granted"; };
+  function gpc() { return navigator.globalPrivacyControl === true; }
+  // US opt-out: tracking is on unless they said no (or their browser sends GPC).
+  function allowed() {
+    var v = choice();
+    if (v === "granted") return true;
+    if (v === "denied" || !cfg) return false;
+    return cfg.consent === "opt-out" && !gpc();
+  }
+  window.bcConsent = allowed;
   window.bcTrack = function (event, params, eventId) {
-    if (choice() === "denied") return;
+    if (choice() === "denied" || (cfg && cfg.consent === "opt-out" && gpc() && choice() !== "granted")) return;
     queue.push([event, params || {}, eventId || null]);
     flush();
   };
@@ -98,6 +108,7 @@
 
   function banner() {
     if (document.querySelector(".bc-consent")) return;
+    var optOut = cfg && cfg.consent === "opt-out";
     if (!document.getElementById("bc-consent-style")) {
       var st = document.createElement("style"); st.id = "bc-consent-style"; st.textContent = STYLE; document.head.appendChild(st);
     }
@@ -105,8 +116,11 @@
     box.className = "bc-consent";
     box.setAttribute("role", "dialog");
     box.setAttribute("aria-label", "Cookie choices");
-    box.innerHTML = "<p>We'd like to use cookies from Meta and Google, to measure our ads and visits, and Microsoft Clarity, to see how the site is used. Nothing loads unless you accept. <a href=\"/privacy.html#cookies\">Privacy</a></p>" +
-      "<div class=\"r\"><button type=\"button\" data-c=\"granted\">Accept</button><button type=\"button\" class=\"g\" data-c=\"denied\">Decline</button></div>";
+    box.innerHTML = optOut
+      ? "<p>We use cookies from Meta and Google to measure our ads and visits, and Microsoft Clarity to see how the site is used. You can turn them off. <a href=\"/privacy.html#cookies\">Privacy</a></p>" +
+        "<div class=\"r\"><button type=\"button\" data-c=\"granted\">OK</button><button type=\"button\" class=\"g\" data-c=\"denied\">Don't track me</button></div>"
+      : "<p>We'd like to use cookies from Meta and Google, to measure our ads and visits, and Microsoft Clarity, to see how the site is used. Nothing loads unless you accept. <a href=\"/privacy.html#cookies\">Privacy</a></p>" +
+        "<div class=\"r\"><button type=\"button\" data-c=\"granted\">Accept</button><button type=\"button\" class=\"g\" data-c=\"denied\">Decline</button></div>";
     box.addEventListener("click", function (e) {
       var b = e.target.closest("button[data-c]");
       if (!b) return;
@@ -114,7 +128,7 @@
       remember(b.getAttribute("data-c"));
       box.remove();
       if (b.getAttribute("data-c") === "granted") start();
-      else { queue.length = 0; if (was === "granted" && started) location.reload(); } // unload what was running
+      else { queue.length = 0; if (started) location.reload(); } // unload what was running
     });
     document.body.appendChild(box);
   }
@@ -127,8 +141,8 @@
     cfg = c || {};
     if (!cfg.metaPixelId && !cfg.ga4MeasurementId && !cfg.clarityProjectId) return;
     var v = choice();
-    if (v === "granted") start();
-    else if (!v) {
+    if (allowed()) start();
+    if (!v && !(cfg.consent === "opt-out" && gpc())) {
       if (document.body) banner(); else document.addEventListener("DOMContentLoaded", banner);
     }
   }).catch(function () {});
