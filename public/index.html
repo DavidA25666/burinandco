@@ -44,15 +44,15 @@
           <button type="button" data-ba="jet" aria-pressed="false">Aircraft</button>
         </div>
         <div class="ba" id="heroBa" style="--cut:50%">
-          <img fetchpriority="high" src="img/compare-photo.webp" srcset="img/compare-photo-768.webp 768w, img/compare-photo.webp 1536w" sizes="(max-width: 800px) 100vw, 1100px" alt="The owner's photo: a silver Ford Mustang fastback with black stripes" width="1536" height="864">
-          <img class="after" src="img/compare-studio.webp" srcset="img/compare-studio-768.webp 768w, img/compare-studio.webp 1536w" sizes="(max-width: 800px) 100vw, 1100px" alt="The finished Studio rendering of the same Mustang" width="1536" height="864">
-          <span class="lab l">Your photo</span><span class="lab r">Studio rendering</span>
+          <img fetchpriority="high" src="img/compare-defender-photo.webp" srcset="img/compare-defender-photo-768.webp 768w, img/compare-defender-photo.webp 1536w" sizes="(max-width: 800px) 100vw, 1100px" alt="The owner's photo: a black Land Rover Defender 90 soft top" width="1536" height="864">
+          <img class="after" src="img/compare-defender-engraved.webp" srcset="img/compare-defender-engraved-768.webp 768w, img/compare-defender-engraved.webp 1536w" sizes="(max-width: 800px) 100vw, 1100px" alt="The finished Engraved portrait of the same Defender" width="1536" height="864">
+          <span class="lab l">Your photo</span><span class="lab r">Engraved portrait</span>
           <div class="bar"></div>
           <p class="drag-hint" aria-hidden="true">Drag to compare</p>
           <label class="sr" for="ba-range">Compare the photo and the rendering</label>
           <input type="range" id="ba-range" min="0" max="100" value="50">
         </div>
-        <figcaption id="baCap">A real owner's photo of a Ford Mustang fastback, and the Studio rendering we drew from it.</figcaption>
+        <figcaption id="baCap">A real owner's photo of a Land Rover Defender, and the Engraved portrait we drew from it.</figcaption>
       </figure>
     </div>
   </section>
@@ -78,6 +78,18 @@
               <img id="photoPrev" alt="" hidden>
               <span id="photoTxt"><strong>Upload a photograph</strong><br>A clean side or three-quarter view works best. You can send more later.</span>
             </label>
+            <div class="later" id="later">
+              <button type="button" class="later-toggle" id="laterBtn" aria-expanded="false" aria-controls="laterBox">No photo handy? Send it later</button>
+              <div class="later-box" id="laterBox" hidden>
+                <p>We'll email you a link that keeps your choices. Open it when you have a photo, or simply reply to the email with one attached.</p>
+                <div class="later-row">
+                  <label class="sr" for="laterEmail">Your email</label>
+                  <input id="laterEmail" type="email" autocomplete="email" placeholder="you@example.com">
+                  <button type="button" class="btn" id="laterSend">Email me the link</button>
+                </div>
+                <p class="later-msg" id="laterMsg" role="status" hidden></p>
+              </div>
+            </div>
           </fieldset>
 
           <fieldset>
@@ -227,6 +239,6 @@
 </footer>
 <script src="consent.js"></script>
 <script src="shrink-photo.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
