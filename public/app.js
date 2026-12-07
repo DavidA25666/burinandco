@@ -35,16 +35,17 @@
 
   // Hero examples: one slider, with a tab per subject.
   const examples = {
-    car: { src: "compare", w: 1536, h: 864, what: "a silver Ford Mustang fastback with black stripes", cap: "A real owner's photo of a Ford Mustang fastback, and the Studio rendering we drew from it." },
-    yacht: { src: "compare-yacht", w: 1536, h: 864, what: "a motor yacht underway", cap: "A photo of a motor yacht at sea, and the Studio rendering we drew from it." },
-    jet: { src: "compare-jet", w: 1536, h: 864, what: "a private jet", cap: "A photo of a private jet, and the Studio rendering we drew from it." },
+    car: { src: "compare-defender", art: "engraved", label: "Engraved portrait", w: 1536, h: 864, what: "a black Land Rover Defender 90 soft top", cap: "A real owner's photo of a Land Rover Defender, and the Engraved portrait we drew from it." },
+    yacht: { src: "compare-yacht", art: "studio", label: "Studio rendering", w: 1536, h: 864, what: "a motor yacht underway", cap: "A photo of a motor yacht at sea, and the Studio rendering we drew from it." },
+    jet: { src: "compare-jet", art: "studio", label: "Studio rendering", w: 1536, h: 864, what: "a private jet", cap: "A photo of a private jet, and the Studio rendering we drew from it." },
   };
   const heroBa = $("heroBa");
   document.querySelectorAll("[data-ba]").forEach((btn) => btn.addEventListener("click", () => {
     const ex = examples[btn.dataset.ba];
     const [photo, art] = heroBa.querySelectorAll("img");
     photo.srcset = `img/${ex.src}-photo-768.webp 768w, img/${ex.src}-photo.webp ${ex.w}w`; photo.src = `img/${ex.src}-photo.webp`; photo.alt = `The owner's photo: ${ex.what}`;
-    art.srcset = `img/${ex.src}-studio-768.webp 768w, img/${ex.src}-studio.webp ${ex.w}w`; art.src = `img/${ex.src}-studio.webp`; art.alt = `The finished Studio rendering of ${ex.what}`;
+    art.srcset = `img/${ex.src}-${ex.art}-768.webp 768w, img/${ex.src}-${ex.art}.webp ${ex.w}w`; art.src = `img/${ex.src}-${ex.art}.webp`; art.alt = `The finished ${ex.label} of ${ex.what}`;
+    heroBa.querySelector(".lab.r").textContent = ex.label;
     for (const img of [photo, art]) { img.width = ex.w; img.height = ex.h; }
     heroBa.style.setProperty("--ar", `${ex.w} / ${ex.h}`);
     heroBa.style.setProperty("--cut", "50%");
@@ -76,6 +77,45 @@
     img.hidden = false;
     $("photoTxt").innerHTML = "<strong>" + f.name.replace(/[<>&]/g, "") + "</strong><br>Tap to choose a different photo.";
   });
+
+  // "No photo handy? Send it later": emails a link that keeps their choices (and accepts a reply with the photo).
+  const laterBtn = $("laterBtn"), laterBox = $("laterBox");
+  laterBtn.addEventListener("click", () => {
+    const open = laterBox.hidden;
+    laterBox.hidden = !open;
+    laterBtn.setAttribute("aria-expanded", String(open));
+    if (open) { $("laterEmail").value = $("laterEmail").value || $("email").value; $("laterEmail").focus(); }
+  });
+  $("laterSend").addEventListener("click", async () => {
+    const msg = $("laterMsg"), btn = $("laterSend");
+    const email = $("laterEmail").value.trim();
+    const say = (t) => { msg.textContent = t; msg.hidden = false; };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say("Check your email address.");
+    const pick = (name) => form.querySelector(`input[name="${name}"]:checked`).value;
+    btn.disabled = true;
+    try {
+      const res = await fetch("/api/later", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        email, category: pick("category"), style: pick("style"), size: pick("size"), frame: pick("frame"),
+        utm: localStorage.getItem("bc_utm_last") || localStorage.getItem("bc_utm_first") || "",
+      }) });
+      if (!res.ok) throw new Error();
+      say("Sent. Check your inbox for the link from Burin & Co.");
+      track("Lead");
+    } catch {
+      btn.disabled = false;
+      say("That didn't send. Try again in a moment, or email support@burinandco.com.");
+    }
+  });
+
+  // A "send it later" link brings their choices back.
+  {
+    const q = new URLSearchParams(location.search);
+    for (const name of ["category", "style", "size", "frame"]) {
+      const v = q.get(name);
+      const input = v && form.querySelector(`input[name="${name}"][value="${CSS.escape(v)}"]`);
+      if (input) input.checked = true;
+    }
+  }
 
   function showError(msg) {
     $("formErr").textContent = msg;
