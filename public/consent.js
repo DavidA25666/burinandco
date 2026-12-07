@@ -16,7 +16,7 @@
   function remember(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* private mode */ } }
 
   // Meta event name -> GA4 recommended event.
-  var GA_EVENTS = { ViewContent: "view_item", AddToCart: "add_to_cart", InitiateCheckout: "begin_checkout", AddPaymentInfo: "add_payment_info", Purchase: "purchase" };
+  var GA_EVENTS = { ViewContent: "view_item", AddToCart: "add_to_cart", InitiateCheckout: "begin_checkout", AddPaymentInfo: "add_payment_info", Purchase: "purchase", Lead: "generate_lead" };
 
   function gaParams(event, p, eventId) {
     var out = { currency: p.currency || "USD", value: p.value };

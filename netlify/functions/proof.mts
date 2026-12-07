@@ -75,6 +75,7 @@ export default async (req: Request) => {
       order.size = size; order.frame = frame; order.price = priceCents(size, await getSettings());
       if (caption) order.caption = caption; else delete order.caption;
       order.status = "payment_due";
+      order.paymentDueAt = new Date().toISOString(); order.reminders = [];
       log(order, `Customer approved version ${v}: ${SIZES[size].name}, ${FRAMES[frame].toLowerCase()}${caption ? `, caption "${caption}"` : ""}, $${(order.price / 100).toFixed(2)}; sent to payment`);
     } else if (order.card && order.status === "proof_sent") {
       order.chargeAttempts = (order.chargeAttempts ?? 0) + 1;
@@ -91,6 +92,7 @@ export default async (req: Request) => {
         if (!(e instanceof StripeError)) throw e;
         // Declined, or the bank wants the customer to confirm: send them to a normal payment page.
         order.status = "payment_due";
+        order.paymentDueAt = new Date().toISOString(); order.reminders = [];
         log(order, `Customer approved version ${v}; saved card not charged (${e.message})`);
       }
     } else if (!order.card) {

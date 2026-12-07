@@ -21,7 +21,7 @@ function readUtm(raw: FormDataEntryValue | null): Utm | null {
   }
 }
 import { cleanCaption } from "../shared/caption.mts";
-import { adContext } from "../shared/meta.mts";
+import { adContext, sendLead, leadEventId } from "../shared/meta.mts";
 
 const bad = (error: string, status = 400) => Response.json({ error }, { status });
 
@@ -153,6 +153,7 @@ async function freeProof(form: FormData, req: Request, context: Context, setting
       lng: typeof context.geo.longitude === "number" ? Math.round(context.geo.longitude * 100) / 100 : null,
     } : null,
   };
+  await sendLead(order);
   await saveOrder(order);
   const origin = new URL(req.url).origin;
   await triggerRender(origin, id, null);
@@ -160,7 +161,7 @@ async function freeProof(form: FormData, req: Request, context: Context, setting
     `Free proof request: ${name}`,
     `<p>${esc(name)} asked for a free proof of their ${esc(CATEGORIES[category].name.toLowerCase())} (${esc(STYLES[style]!.name)}). No card yet: they choose size and frame and pay when they approve. It's rendering now, and you'll get another email when it's ready to review.</p>${button(`${origin}/admin.html#${id}`, "Open dashboard")}`,
   ).catch((e) => console.error("notify", e));
-  return Response.json({ ok: true, next: "/proof-requested.html" });
+  return Response.json({ ok: true, next: "/proof-requested.html", leadEventId: leadEventId(order), value: order.price / 100 });
 }
 
 export const config: Config = { path: "/api/orders" };

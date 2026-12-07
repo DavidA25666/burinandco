@@ -132,6 +132,8 @@ export async function runOrderAction(origin: string, action: string, order: Orde
       if (!sent) refuse("The email didn't send. Check RESEND_API_KEY and FROM_EMAIL in Netlify.", "email_failed", 502);
       order.status = "proof_sent";
       order.proofSentAt ??= new Date().toISOString();
+      order.lastProofSentAt = new Date().toISOString();
+      order.reminders = [];
       log(order, `Proof v${version} sent to customer`);
       await saveOrder(order);
       return { order, message: `Proof v${version} emailed to the customer.` };
