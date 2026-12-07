@@ -3,7 +3,10 @@ import { getOrder, saveOrder, log } from "../shared/store.mts";
 import { verify } from "../shared/sign.mts";
 import { chargeSavedCard, createPaymentCheckout, StripeError } from "../shared/stripe.mts";
 import { notifyOwner, button, esc } from "../shared/email.mts";
-import { SIZES, FRAMES, styleInfo, customerSubject, RECEIPT_NAME } from "../shared/catalog.mts";
+import { SIZES, FRAMES, styleInfo, customerSubject, RECEIPT_NAME, type SizeId, type FrameId } from "../shared/catalog.mts";
+import { getSettings } from "../shared/ops-store.mts";
+import { priceCents } from "../shared/pricing.mts";
+import { cleanCaption } from "../shared/caption.mts";
 import { sendPurchase, purchaseEventId } from "../shared/meta.mts";
 
 export default async (req: Request) => {
@@ -18,7 +21,12 @@ export default async (req: Request) => {
   const origin = url.origin;
   const latest = order.renders.at(-1);
 
+  // Free proof: they choose the size, frame and caption on this page before paying.
+  const choosing = !!order.freeProof && !order.paidAt && order.status === "proof_sent";
+  const orderable = Object.entries(SIZES).filter(([, s]) => !s.retired);
+
   if (req.method === "GET") {
+    const settings = choosing ? await getSettings() : null;
     return Response.json({
       firstName: order.customer.name.split(" ")[0],
       style: styleInfo(order.style).name,
@@ -33,7 +41,14 @@ export default async (req: Request) => {
       renderUrl: latest ? `${origin}/api/proof-image?o=${order.id}&t=${encodeURIComponent(token)}&v=${order.renders.length}&c=${encodeURIComponent(order.caption ?? "")}` : null,
       price: order.price,
       // Orders from before proof-first payment were paid at checkout.
-      prepaid: !order.card,
+      prepaid: !order.card && !order.freeProof,
+      freeProof: !!order.freeProof,
+      choose: choosing,
+      sizeId: order.size, frameId: order.frame,
+      options: settings ? {
+        sizes: orderable.map(([id, s]) => ({ id, name: s.name, price: priceCents(id, settings) })),
+        frames: [{ id: "walnut", name: FRAMES.walnut }, { id: "ebony", name: FRAMES.ebony }],
+      } : null,
       awaitingResponse: order.status === "proof_sent" || order.status === "payment_due",
       paymentDue: order.status === "payment_due",
       // For the browser Pixel's Purchase event (deduplicated with the server's CAPI event by id).
@@ -50,7 +65,18 @@ export default async (req: Request) => {
 
   if (body.action === "approve") {
     const v = order.renders.length;
-    if (order.card && order.status === "proof_sent") {
+    // Free proof: apply what they chose (prices come from the server, never the browser), then send
+    // them to a Stripe payment page that also collects the shipping address.
+    if (choosing) {
+      const c = body.choice ?? {};
+      const size = String(c.size) as SizeId, frame = String(c.frame) as FrameId;
+      if (!SIZES[size] || SIZES[size].retired || !["walnut", "ebony"].includes(frame)) return Response.json({ error: "Choose a size and frame." }, { status: 400 });
+      const caption = cleanCaption(c.caption);
+      order.size = size; order.frame = frame; order.price = priceCents(size, await getSettings());
+      if (caption) order.caption = caption; else delete order.caption;
+      order.status = "payment_due";
+      log(order, `Customer approved version ${v}: ${SIZES[size].name}, ${FRAMES[frame].toLowerCase()}${caption ? `, caption "${caption}"` : ""}, $${(order.price / 100).toFixed(2)}; sent to payment`);
+    } else if (order.card && order.status === "proof_sent") {
       order.chargeAttempts = (order.chargeAttempts ?? 0) + 1;
       try {
         const pi = await chargeSavedCard({
@@ -75,6 +101,7 @@ export default async (req: Request) => {
       const session = await createPaymentCheckout({
         orderId: order.id, customer: order.card?.customer, email: order.customer.email, amount: order.price,
         productName: RECEIPT_NAME,
+        collectShipping: !order.shipping?.address?.line1,
         successUrl: `${origin}/proof.html?o=${order.id}&t=${encodeURIComponent(token)}&session_id={CHECKOUT_SESSION_ID}`,
         cancelUrl: `${origin}/proof.html?o=${order.id}&t=${encodeURIComponent(token)}`,
       });

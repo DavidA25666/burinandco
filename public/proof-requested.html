@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Your free proof is on its way · Burin & Co.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/ops.css">
+<style>
+  .steps-list { counter-reset: s; list-style: none; padding: 0; margin: 1.5rem 0; display: grid; gap: 1rem; }
+  .steps-list li { counter-increment: s; display: grid; grid-template-columns: 2.2rem 1fr; gap: .75rem; }
+  .steps-list li::before { content: counter(s, upper-roman) "."; font-family: "IM Fell English", Georgia, serif; font-size: 1.3rem; color: #6b1d1d; }
+  .steps-list strong { display: block; }
+  table.prices { border-collapse: collapse; width: 100%; max-width: 460px; margin: .5rem 0 1.5rem; }
+  .prices th, .prices td { text-align: left; padding: .6rem .25rem; border-bottom: 1px solid var(--line); }
+  .prices td:last-child { text-align: right; font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="site-head"><div class="wrap"><a class="brand" href="/">Burin &amp; Co.</a></div></header>
+<main><section><div class="wrap narrow">
+  <h1 id="title">We're drawing it now.</h1>
+  <p class="lede">Your photograph is in. A person checks every proof before it goes out, and you'll have yours by email within 48 hours, often within 24.</p>
+  <ol class="steps-list">
+    <li><div><strong>We draw it and check it</strong>Every line is compared with your photograph before we send it.</div></li>
+    <li><div><strong>You review your proof</strong>Ask for changes as often as twice, at no cost.</div></li>
+    <li><div><strong>Love it? Choose and pay</strong>Pick the size, the frame and an optional line under the art on the proof page, then pay. We print it on cotton rag, frame it by hand and ship it free in the US.</div></li>
+  </ol>
+  <h2>Sizes and prices</h2>
+  <table class="prices"><tbody id="prices">
+    <tr><td>16 × 12 in, framed</td><td>$295</td></tr>
+    <tr><td>20 × 16 in, framed</td><td>$395</td></tr>
+  </tbody></table>
+  <p>Dark walnut or black oak frame, white mat, anti-glare acrylic. No card until you approve. Don't see our email? Check your spam folder, or write to <a href="mailto:support@burinandco.com">support@burinandco.com</a>.</p>
+  <a class="btn secondary" href="/">Back to home</a>
+</div></section></main>
+<script>
+  (function () {
+    let first = "";
+    try { first = sessionStorage.getItem("bc_first") || ""; } catch (e) { /* private mode */ }
+    if (first) document.getElementById("title").textContent = `Thank you, ${first}. We're drawing it now.`;
+    const money = (c) => "$" + (c / 100).toLocaleString("en-US");
+    fetch("/api/catalog").then((r) => r.ok ? r.json() : null).then((c) => {
+      if (!c || !(c.sizes || []).length) return;
+      const tb = document.getElementById("prices");
+      tb.textContent = "";
+      for (const s of c.sizes) {
+        const tr = document.createElement("tr");
+        const a = document.createElement("td"); a.textContent = `${s.name}, framed`;
+        const b = document.createElement("td"); b.textContent = money(s.price);
+        tr.append(a, b); tb.append(tr);
+      }
+    }).catch(() => {});
+  })();
+</script>
+<script src="/consent.js" defer></script>
+</body>
+</html>

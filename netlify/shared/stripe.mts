@@ -75,7 +75,7 @@ export function chargeSavedCard(opts: { orderId: string; customer: string; payme
 }
 
 // Fallback when the saved card is declined or needs the bank's confirmation: a normal payment page.
-export function createPaymentCheckout(opts: { orderId: string; customer?: string; email: string; amount: number; productName: string; successUrl: string; cancelUrl: string }) {
+export function createPaymentCheckout(opts: { orderId: string; customer?: string; email: string; amount: number; productName: string; successUrl: string; cancelUrl: string; collectShipping?: boolean }) {
   return stripe<{ id: string; url: string }>("checkout/sessions", {
     mode: "payment",
     success_url: opts.successUrl,
@@ -86,6 +86,8 @@ export function createPaymentCheckout(opts: { orderId: string; customer?: string
     "payment_intent_data[metadata][orderId]": opts.orderId,
     ...tag(),
     ...tag("payment_intent_data"),
+    // Free-proof orders have no address yet: Stripe collects it (US only) and a phone for delivery.
+    ...(opts.collectShipping ? { "shipping_address_collection[allowed_countries][0]": "US", "phone_number_collection[enabled]": "true" } : {}),
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": "usd",
     "line_items[0][price_data][unit_amount]": String(opts.amount),

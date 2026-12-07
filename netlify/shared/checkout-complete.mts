@@ -66,6 +66,8 @@ export async function handleCompletedSession(origin: string, s: any) {
     order.status = "customer_approved";
     order.paymentIntentId = s.payment_intent;
     order.paidAt = new Date().toISOString();
+    // Free-proof orders give their shipping address on the payment page.
+    if (!order.shipping?.address?.line1) saveShipping(order, s);
     log(order, `Paid ${money(s.amount_total)} on approval (payment page)`);
     await sendPurchase(order);
     await saveOrder(order);

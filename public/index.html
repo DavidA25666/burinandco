@@ -35,7 +35,7 @@
           <span class="price">From $295</span>
           <a class="btn" href="#commission">Commission a portrait</a>
         </div>
-        <p class="from">Framed and shipped free in the US. You pay only when you approve the proof.</p>
+        <p class="from">Free proof, no card needed. You pay only when you approve it. Framed and shipped free in the US.</p>
       </div>
       <figure class="hero-art">
         <div class="ba-tabs" role="group" aria-label="Choose an example">
@@ -61,7 +61,7 @@
     <div class="wrap">
       <div class="sec-head">
         <h2>Commission a portrait</h2>
-        <p class="sub">Five short steps. You save a card now and are charged only when you approve your proof.</p>
+        <p class="sub">Three short steps and no card. See your proof first, then decide.</p>
       </div>
       <form id="order" class="order" novalidate>
         <div class="steps">
@@ -114,42 +114,15 @@
           </fieldset>
 
           <fieldset>
-            <legend><span class="n">III.</span> Size and frame</legend>
-            <div class="sizes" role="radiogroup">
-              <label><input type="radio" name="size" value="12x16" data-price="295"><span class="sz">16 × 12 in</span><span class="pr">$295</span></label>
-              <label><input type="radio" name="size" value="16x20" data-price="395" checked><span class="tag">Most popular</span><span class="sz">20 × 16 in</span><span class="pr">$395</span></label>
-            </div>
-            <div class="chips frames" role="radiogroup">
-              <label><input type="radio" name="frame" value="walnut" checked> Dark walnut<span class="sliver walnut" aria-hidden="true"></span></label>
-              <label><input type="radio" name="frame" value="ebony"> Black oak<span class="sliver ebony" aria-hidden="true"></span></label>
-            </div>
-            <label class="notes caption-field" for="caption">A line under the drawing (optional, free) <input id="caption" name="caption" maxlength="40" placeholder="For example: 1967 Shelby GT500 · Est. 2024"></label>
-            <p class="hint">Printed in spaced capitals on the paper below the art, like a gallery title. Up to 40 characters. Leave it blank for art only.</p>
-          </fieldset>
-
-          <fieldset>
-            <legend><span class="n">IV.</span> Your details</legend>
+            <legend><span class="n">III.</span> Where should we send your proof?</legend>
             <div class="plaque-fields">
-              <label for="name">Your name <input id="name" name="name" autocomplete="name" required></label>
+              <label for="first_name">First name <input id="first_name" name="first_name" autocomplete="given-name" required></label>
+              <label for="last_name">Last name <input id="last_name" name="last_name" autocomplete="family-name" required></label>
+            </div>
+            <div class="plaque-fields one">
               <label for="email">Email for your proof <input id="email" name="email" type="email" autocomplete="email" required></label>
             </div>
             <label class="notes" for="notes">Anything we should know? (optional) <textarea id="notes" name="notes" maxlength="600" rows="2" placeholder="For example: draw it with the hardtop on, or match the second photo's wheels."></textarea></label>
-          </fieldset>
-
-          <fieldset>
-            <legend><span class="n">V.</span> Ship to</legend>
-            <div class="plaque-fields">
-              <label for="ship_name">Recipient's name <input id="ship_name" name="ship_name" autocomplete="shipping name" required></label>
-              <label for="ship_phone">Phone, for delivery <input id="ship_phone" name="ship_phone" type="tel" autocomplete="shipping tel"></label>
-              <label for="ship_line1">Street address <input id="ship_line1" name="ship_line1" autocomplete="shipping address-line1" required></label>
-              <label for="ship_line2">Apt, suite (optional) <input id="ship_line2" name="ship_line2" autocomplete="shipping address-line2"></label>
-              <label for="ship_city">City <input id="ship_city" name="ship_city" autocomplete="shipping address-level2" required></label>
-              <div class="plaque-fields">
-                <label for="ship_state">State <input id="ship_state" name="ship_state" autocomplete="shipping address-level1" maxlength="2" placeholder="MA" required></label>
-                <label for="ship_zip">ZIP <input id="ship_zip" name="ship_zip" autocomplete="shipping postal-code" inputmode="numeric" maxlength="10" required></label>
-              </div>
-            </div>
-            <p class="hint">Ordering for a client? Ship straight to them. We put no pricing in the box.</p>
           </fieldset>
         </div>
 
@@ -157,12 +130,11 @@
           <dl>
             <div><dt>Subject</dt><dd id="sCat">Automobile</dd></div>
             <div><dt>Style</dt><dd id="sStyle">Engraved</dd></div>
-            <div><dt>Size</dt><dd id="sSize">20 × 16 in, Dark walnut</dd></div>
-            <div id="sCapRow" hidden><dt>Caption</dt><dd id="sCap"></dd></div>
+            <div><dt>Size and frame</dt><dd>You choose on your proof</dd></div>
           </dl>
-          <p class="total"><span>Total</span><strong id="total">$395</strong></p>
-          <button class="btn wide" type="submit" id="pay">Continue to request my proof</button>
-          <p class="fine">You add a card on the next page, but you aren't charged until you approve your proof. Digital proof within 48 hours (often within 24), with two rounds of changes included.</p>
+          <p class="total"><span>Your proof</span><strong>Free</strong></p>
+          <button class="btn wide" type="submit" id="pay">Get my free proof</button>
+          <p class="fine">No card needed. Your proof arrives within 48 hours (often within 24). If you love it, pick the size and frame and pay on the proof page: <span id="fromPrices">16 × 12 in $295, 20 × 16 in $395</span>, framed and shipped free in the US. Two rounds of changes included.</p>
           <p id="formErr" class="form-err" role="alert" hidden></p>
         </aside>
       </form>
@@ -239,6 +211,6 @@
 </footer>
 <script src="consent.js"></script>
 <script src="shrink-photo.js?v=2"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

@@ -4,11 +4,13 @@
   const money = (n) => "$" + n.toLocaleString("en-US");
   const sizeLabel = { "12x16": "16 × 12 in", "16x20": "20 × 16 in" };
   const label = (input) => input.closest("label").textContent.trim();
+  // Size and frame are chosen on the proof page; events report the usual 20 × 16 at its live price.
+  const DEFAULT_SIZE = "16x20";
+  const prices = { "12x16": 295, "16x20": 395 };
   // Meta Pixel events (consent.js only sends them after the visitor accepts cookies).
   const track = (event, extra) => {
     if (!window.bcTrack) return;
-    const size = form.querySelector('input[name="size"]:checked');
-    window.bcTrack(event, Object.assign({ content_type: "product", content_ids: [size.value], content_name: "Framed portrait " + sizeLabel[size.value], currency: "USD", value: Number(size.dataset.price) }, extra || {}));
+    window.bcTrack(event, Object.assign({ content_type: "product", content_ids: [DEFAULT_SIZE], content_name: "Framed portrait " + sizeLabel[DEFAULT_SIZE], currency: "USD", value: prices[DEFAULT_SIZE] }, extra || {}));
   };
 
   // Photo / rendering comparison: drag to reveal, with one sweep when it scrolls into view.
@@ -56,14 +58,8 @@
 
   function update() {
     const v = (name) => form.querySelector(`input[name="${name}"]:checked`);
-    const size = v("size");
     $("sCat").textContent = label(v("category"));
     $("sStyle").textContent = v("style").closest("label").querySelector("strong").textContent;
-    $("sSize").textContent = sizeLabel[size.value] + ", " + label(v("frame"));
-    const cap = $("caption").value.trim();
-    $("sCapRow").hidden = !cap;
-    $("sCap").textContent = cap.toUpperCase();
-    $("total").textContent = money(Number(size.dataset.price));
   }
   form.addEventListener("input", update);
   form.addEventListener("change", update);
@@ -95,7 +91,7 @@
     btn.disabled = true;
     try {
       const res = await fetch("/api/later", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        email, category: pick("category"), style: pick("style"), size: pick("size"), frame: pick("frame"),
+        email, category: pick("category"), style: pick("style"),
         utm: localStorage.getItem("bc_utm_last") || localStorage.getItem("bc_utm_first") || "",
       }) });
       if (!res.ok) throw new Error();
@@ -110,7 +106,7 @@
   // A "send it later" link brings their choices back.
   {
     const q = new URLSearchParams(location.search);
-    for (const name of ["category", "style", "size", "frame"]) {
+    for (const name of ["category", "style"]) {
       const v = q.get(name);
       const input = v && form.querySelector(`input[name="${name}"][value="${CSS.escape(v)}"]`);
       if (input) input.checked = true;
@@ -127,30 +123,30 @@
     $("formErr").hidden = true;
     const photo = $("photo").files[0];
     if (!photo) return showError("Add a photograph of what we're drawing.");
-    if (!$("name").value.trim()) return showError("Add your name.");
+    if (!$("first_name").value.trim()) return showError("Add your first name.");
+    if (!$("last_name").value.trim()) return showError("Add your last name.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("email").value.trim())) return showError("Check your email address.");
-    for (const [id, msg] of [["ship_name", "Add the recipient's name."], ["ship_line1", "Add the street address."], ["ship_city", "Add the city."], ["ship_state", "Add the state."], ["ship_zip", "Add the ZIP code."]]) {
-      if (!$(id).value.trim()) return showError(msg);
-    }
 
     const btn = $("pay");
     btn.disabled = true;
-    btn.textContent = "Opening secure card page…";
-    track("InitiateCheckout", { num_items: 1 });
+    btn.textContent = "Sending your photograph…";
+    track("Lead");
     try {
       const body = new FormData(form);
+      body.set("flow", "free_proof");
       body.set("photo", await window.shrinkPhoto(photo));
       body.set("utm_first", localStorage.getItem("bc_utm_first") || "");
       body.set("utm_last", localStorage.getItem("bc_utm_last") || "");
       body.set("ad_consent", window.bcConsent && window.bcConsent() ? "granted" : "");
       const res = await fetch("/api/orders", { method: "POST", body });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.checkoutUrl) throw new Error(data.error || "Checkout couldn't start. Try again in a moment.");
-      location.href = data.checkoutUrl;
+      if (!res.ok || !data.next) throw new Error(data.error || "That didn't go through. Try again in a moment.");
+      try { sessionStorage.setItem("bc_first", $("first_name").value.trim()); } catch (e2) { /* private mode */ }
+      location.href = data.next;
     } catch (ex) {
       showError(ex.message);
       btn.disabled = false;
-      btn.textContent = "Continue to request my proof";
+      btn.textContent = "Get my free proof";
     }
   });
 
@@ -160,13 +156,8 @@
   // Live prices, headline and maintenance mode, all set from Tenfold HQ.
   fetch("/api/catalog").then((r) => r.ok ? r.json() : null).then((c) => {
     if (!c) return;
-    for (const sz of c.sizes || []) {
-      const input = form.querySelector(`input[name="size"][value="${sz.id}"]`);
-      if (!input) continue;
-      input.dataset.price = String(sz.price / 100);
-      const pr = input.closest("label").querySelector(".pr");
-      if (pr) pr.textContent = money(sz.price / 100);
-    }
+    for (const sz of c.sizes || []) prices[sz.id] = sz.price / 100;
+    if ((c.sizes || []).length) $("fromPrices").textContent = c.sizes.map((sz) => `${sz.name} ${money(sz.price / 100)}`).join(", ");
     const lowest = Math.min(...(c.sizes || []).map((s) => s.price));
     const from = document.querySelector(".hero-actions .price");
     if (from && Number.isFinite(lowest)) from.textContent = "From " + money(lowest / 100);

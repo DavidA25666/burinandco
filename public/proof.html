@@ -44,6 +44,16 @@
   #change-box { display: none; margin-top: 1rem; }
   #change-box.open { display: block; }
   .done { border-left: 3px solid var(--brass); padding-left: 1rem; }
+  .pick { margin: 1.25rem 0; display: grid; gap: .9rem; }
+  .pick .label { margin: 0; }
+  .opts { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .opts label { display: flex; align-items: center; gap: .5rem; border: 1px solid var(--line, #d6d0c4); padding: .7rem .9rem; cursor: pointer; background: #fff; }
+  .opts label:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .opts input { accent-color: var(--ink); }
+  .opts .pr { font-weight: 600; }
+  .pick input[type=text] { width: 100%; }
+  .total-line { font-size: 1.1rem; margin: .25rem 0 0; }
+  .fine { font-size: .9rem; color: #6b655b; }
   @media (max-width: 860px) { .proof { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -67,8 +77,8 @@
 
   function finished(html) { panel.innerHTML = `<div class="done">${html}</div>`; }
 
-  async function respond(action, note) {
-    const res = await fetch("/api/proof", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ o, t, action, note }) });
+  async function respond(action, note, choice) {
+    const res = await fetch("/api/proof", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ o, t, action, note, choice }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "That didn't go through. Try again in a moment.");
     return data;
@@ -93,9 +103,10 @@
       const frame = document.getElementById("frame");
       frame.className = `pf-frame ${d.frame === "Black oak" ? "ebony" : "walnut"}`;
       const img = document.getElementById("render");
+      let sizeName = d.size;
       // True proportions: the frame is 3" larger than the print (1.5" of mat a side) plus a 2" moulding.
       img.onload = () => {
-        const dims = (d.size.match(/\d+(\.\d+)?/g) || []).map(Number);
+        const dims = (sizeName.match(/\d+(\.\d+)?/g) || []).map(Number);
         if (dims.length < 2) return;
         const printW = img.naturalWidth >= img.naturalHeight ? Math.max(...dims) : Math.min(...dims);
         const outerW = printW + 3 + 4;
@@ -112,9 +123,70 @@
       const price = "$" + (d.price / 100).toLocaleString("en-US");
       const plaque = d.plaque && d.plaque[0] ? ` and check the spelling of your plaque: <strong>${esc(d.plaque[0])}${d.plaque[1] ? " / " + esc(d.plaque[1]) : ""}</strong>` : "";
       const caption = d.caption ? `, and check the spelling of the line under the art: <strong>${esc(d.caption.toUpperCase())}</strong>` : "";
+      if (d.choose && d.options) {
+        const sizes = d.options.sizes, frames = d.options.frames;
+        const money = (c) => "$" + (c / 100).toLocaleString("en-US");
+        panel.innerHTML = `<h1>Your ${esc(d.subject || "portrait")}, ready for review.</h1>
+          <p class="lede">${esc(d.style)}${d.updatedFromNotes ? ". Updated with your notes." : "."} Look closely at every badge, line and window. The watermark is only on this preview; your print is clean, full resolution and on cotton rag.</p>
+          <div class="pick">
+            <p class="label">Size</p>
+            <div class="opts" id="sizes">${sizes.map((z) => `<label><input type="radio" name="size" value="${z.id}" ${z.id === d.sizeId ? "checked" : ""}> ${esc(z.name)} <span class="pr">${money(z.price)}</span></label>`).join("")}</div>
+            <p class="label">Frame</p>
+            <div class="opts" id="frames">${frames.map((f) => `<label><input type="radio" name="frame" value="${f.id}" ${f.id === d.frameId ? "checked" : ""}> ${esc(f.name)}</label>`).join("")}</div>
+            <label class="label" for="cap">A line under the drawing (optional, free)</label>
+            <input type="text" id="cap" maxlength="40" placeholder="For example: 1967 Shelby GT500 · Est. 2024" value="${esc(d.caption || "")}">
+            <p class="total-line">Total <strong id="tot"></strong>, framed and shipped free in the US.</p>
+          </div>
+          <div class="actions">
+            <button class="btn" id="approve"></button>
+            <button class="btn secondary" id="change">Request a change</button>
+          </div>
+          <p class="fine">You'll add your card and the shipping address on the next page. Asking for changes costs nothing.</p>
+          <div id="change-box">
+            <label for="note" class="label">What should we change?</label>
+            <textarea id="note" maxlength="1000" placeholder="For example: the wheels should have five spokes, and the side mirrors are black, not chrome."></textarea>
+            <div class="actions"><button class="btn" id="send-change">Send my notes</button></div>
+          </div>
+          <p class="form-error" id="err" role="alert"></p>`;
+        const pick = (n) => panel.querySelector(`input[name="${n}"]:checked`).value;
+        const baseUrl = d.renderUrl ? d.renderUrl.replace(/&c=[^&]*/, "") : null;
+        let capTimer = null;
+        const refresh = () => {
+          const z = sizes.find((x) => x.id === pick("size"));
+          sizeName = z.name;
+          frame.className = `pf-frame ${pick("frame") === "ebony" ? "ebony" : "walnut"}`;
+          document.getElementById("tot").textContent = money(z.price);
+          document.getElementById("approve").textContent = `Approve and pay ${money(z.price)}`;
+          if (img.complete && img.naturalWidth) img.onload();
+        };
+        panel.addEventListener("change", refresh);
+        document.getElementById("cap").addEventListener("input", (e) => {
+          clearTimeout(capTimer);
+          capTimer = setTimeout(() => { if (baseUrl) img.src = `${baseUrl}&c=${encodeURIComponent(e.target.value.trim())}`; }, 700);
+        });
+        refresh();
+        const err = document.getElementById("err");
+        document.getElementById("change").onclick = () => { document.getElementById("change-box").classList.add("open"); document.getElementById("note").focus(); };
+        document.getElementById("approve").onclick = async (e) => {
+          e.target.disabled = true; err.textContent = "";
+          try {
+            const r = await respond("approve", null, { size: pick("size"), frame: pick("frame"), caption: document.getElementById("cap").value });
+            if (r.checkoutUrl) { location.href = r.checkoutUrl; return; }
+            finished("<h2>Approved. Thank you!</h2><p>Your portrait goes to print next. We'll email tracking details when it ships.</p>");
+          } catch (ex) { err.textContent = ex.message; e.target.disabled = false; }
+        };
+        document.getElementById("send-change").onclick = async (e) => {
+          const note = document.getElementById("note").value.trim();
+          if (!note) { err.textContent = "Tell us what you'd like changed."; return; }
+          e.target.disabled = true; err.textContent = "";
+          try { await respond("changes", note); finished("<h2>Got it. We're on it.</h2><p>We'll email you an updated proof, usually within one business day.</p>"); }
+          catch (ex) { err.textContent = ex.message; e.target.disabled = false; }
+        };
+        return;
+      }
       if (d.paymentDue) {
         panel.innerHTML = intro + `
-          <p>You approved this proof, but your saved card didn't go through. Complete payment of ${price} and we'll send it to print.</p>
+          <p>${d.freeProof ? `You approved this proof. Complete payment of ${price} and we'll print, frame and ship it.` : `You approved this proof, but your saved card didn't go through. Complete payment of ${price} and we'll send it to print.`}</p>
           <div class="actions"><button class="btn" id="approve">Complete payment</button></div>
           <p class="form-error" id="err" role="alert"></p>`;
       } else {

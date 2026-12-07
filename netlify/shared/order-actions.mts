@@ -52,7 +52,7 @@ function proofEmail(origin: string, order: Order) {
   return {
     to: order.customer.email,
     subject: updated ? "Your updated Burin & Co. proof" : "Your Burin & Co. proof is ready",
-    html: `<p>${first},</p><p>${opening} Approve it and we'll print and frame it. If anything is off, tell us what to change.</p>${button(link, "Review your proof")}<p>${order.card ? `Your card is charged $${(order.price / 100).toFixed(2)} only when you approve. Changes cost nothing.` : "Nothing prints until you approve it."}</p><p>Burin &amp; Co.</p>`,
+    html: `<p>${first},</p><p>${opening} Approve it and we'll print and frame it. If anything is off, tell us what to change.</p>${button(link, "Review your proof")}<p>${order.freeProof && !order.paidAt ? "On the proof page you choose the size, the frame and an optional line under the art, then pay when you approve. Changes cost nothing." : order.card ? `Your card is charged $${(order.price / 100).toFixed(2)} only when you approve. Changes cost nothing.` : "Nothing prints until you approve it."}</p><p>Burin &amp; Co.</p>`,
   };
 }
 

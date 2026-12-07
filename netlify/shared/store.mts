@@ -31,6 +31,9 @@ export interface Order {
     address: { line1: string; line2?: string | null; city: string; state: string; postal_code: string; country: string };
   } | null;
   stripeSessionId?: string;
+  // Free proof first: asked for with just a photo, name and email. Size, frame, caption and shipping
+  // are chosen on the proof page, and they pay on a Stripe payment page when they approve.
+  freeProof?: boolean;
   // Card saved at order time and charged when the customer approves the proof.
   card?: { customer: string; paymentMethod: string } | null;
   chargeAttempts?: number;

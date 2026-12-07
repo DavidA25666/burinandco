@@ -64,6 +64,8 @@ describe("Google tag", () => {
     const it_: any = await (await siteConfig(req(), { geo: { country: { code: "IT" } } } as any)).json();
     const unknown: any = await (await siteConfig(req(), {} as any)).json();
     expect(us.consent).toBe("opt-out");
+    const vi_: any = await (await siteConfig(req(), { geo: { country: { code: "VI" } } } as any)).json();
+    expect(vi_.consent).toBe("opt-out");
     expect(it_.consent).toBe("opt-in");
     expect(unknown.consent).toBe("opt-in");
   });

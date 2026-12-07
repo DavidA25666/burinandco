@@ -8,12 +8,8 @@ import { sendEmail, notifyOwner, esc, button, SITE_DOMAIN } from "../shared/emai
 const ALLOWED: Record<string, string[]> = {
   category: ["automobile", "yacht", "aircraft", "other"],
   style: ["engraved", "studio", "heritage"],
-  size: ["12x16", "16x20"],
-  frame: ["walnut", "ebony"],
 };
 const STYLE_NAME: Record<string, string> = { engraved: "Engraved", studio: "Studio", heritage: "Heritage" };
-const SIZE_NAME: Record<string, string> = { "12x16": "16 × 12 in", "16x20": "20 × 16 in" };
-const FRAME_NAME: Record<string, string> = { walnut: "dark walnut", ebony: "black oak" };
 
 export default async (req: Request) => {
   if (req.method !== "POST") return new Response(null, { status: 405 });
@@ -39,7 +35,7 @@ export default async (req: Request) => {
   await store.setJSON(key, { at: new Date().toISOString(), email, ...choice, utm });
 
   const link = `https://${SITE_DOMAIN}/?${new URLSearchParams(choice).toString()}#commission`;
-  const summary = `${STYLE_NAME[choice.style]}, ${SIZE_NAME[choice.size]}, framed in ${FRAME_NAME[choice.frame]}`;
+  const summary = `${STYLE_NAME[choice.style]} style`;
   await sendEmail({
     to: email,
     subject: "Your Burin & Co. portrait, whenever you're ready",
@@ -47,7 +43,7 @@ export default async (req: Request) => {
 <p>Here's your link. It keeps your choices (${esc(summary)}), so when you have a good photo you can pick up where you left off.</p>
 ${button(link, "Finish my commission")}
 <p>Or simply reply to this email with your photo attached and we'll take it from there. A clean side or three-quarter view works best.</p>
-<p>You pay only when you approve your proof.</p>
+<p>Your proof is free, with no card needed. You choose the size and frame, and pay, only if you love it.</p>
 <p>Burin & Co.</p>`,
   });
   await notifyOwner("Burin: someone asked to send their photo later", `<p>${esc(email)} asked for a link to finish later (${esc(summary)}).</p>`);
