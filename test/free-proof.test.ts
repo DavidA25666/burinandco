@@ -123,3 +123,56 @@ describe("free proof first", () => {
     expect(mail.html).toContain("you choose the size, the frame");
   });
 });
+
+describe("payment reminders (no discounts)", async () => {
+  const { dueReminder, runReminders } = await import("../netlify/shared/reminders.mts");
+  const H = 3600_000, now = Date.parse("2026-12-10T15:00:00Z");
+  const at = (h: number) => new Date(now - h * H).toISOString();
+
+  it("sends day 1, then day 3, then stops", () => {
+    const o = makeOrder({ status: "proof_sent", freeProof: true, card: null, paidAt: undefined, lastProofSentAt: at(25) });
+    expect(dueReminder(o, now)).toBe("day1");
+    o.reminders = [{ at: at(1), kind: "day1" }];
+    expect(dueReminder(o, now)).toBeNull();
+    o.lastProofSentAt = at(73);
+    expect(dueReminder(o, now)).toBe("day3");
+    o.reminders.push({ at: at(0), kind: "day3" });
+    expect(dueReminder(o, now)).toBeNull();
+  });
+
+  it("skips paid orders, orders from before reminders existed, and requests for changes", () => {
+    expect(dueReminder(makeOrder({ status: "proof_sent", lastProofSentAt: at(30) }), now)).toBeNull(); // paid
+    expect(dueReminder(makeOrder({ status: "proof_sent", paidAt: undefined, proofSentAt: at(100) }), now)).toBeNull();
+    expect(dueReminder(makeOrder({ status: "changes_requested", paidAt: undefined, lastProofSentAt: at(30) }), now)).toBeNull();
+  });
+
+  it("emails an approved-but-unpaid customer with no discount", async () => {
+    env.set("RESEND_API_KEY", "re_test"); env.set("FROM_EMAIL", "studio@burinandco.com");
+    const o = makeOrder({ status: "payment_due", freeProof: true, card: null, paidAt: undefined, paymentDueAt: at(26), price: 29500 });
+    seed(o);
+    expect((await runReminders(BASE, now)).sent).toBe(1);
+    const mail = JSON.parse(calls.find((c) => c.url.includes("api.resend.com"))!.body);
+    expect(mail.subject).toBe("Complete your Burin & Co. order");
+    expect(mail.html).toContain("$295");
+    expect(mail.html).not.toMatch(/%|discount|off/i);
+    expect(readOrder(o.id).reminders).toHaveLength(1);
+    expect((await runReminders(BASE, now)).sent).toBe(0);
+  });
+});
+
+describe("free-proof Lead for the ads", () => {
+  it("sends one CAPI Lead with the same event id the browser gets, only with consent", async () => {
+    env.set("META_PIXEL_ID", "123"); env.set("META_CAPI_ACCESS_TOKEN", "tok");
+    env.set("STRIPE_SECRET_KEY", "sk_live_x"); // test-mode orders never reach Meta
+    const res = await request("lead@example.com", { ad_consent: "granted" });
+    const body = await res.json();
+    const [o] = ordersNow().filter((x) => x.customer.email === "lead@example.com");
+    expect(body.leadEventId).toBe(`lead-${o.id}`);
+    const capi = calls.filter((c) => c.url.includes("graph.facebook.com"));
+    expect(capi).toHaveLength(1);
+    const ev = JSON.parse(capi[0].body).data[0];
+    expect(ev).toMatchObject({ event_name: "Lead", event_id: `lead-${o.id}` });
+    await request("nolead@example.com");
+    expect(calls.filter((c) => c.url.includes("graph.facebook.com"))).toHaveLength(1);
+  });
+});

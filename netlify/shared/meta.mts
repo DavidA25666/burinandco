@@ -9,6 +9,7 @@ import type { Order } from "./store.mts";
 const GRAPH = "https://graph.facebook.com/v21.0";
 
 export const purchaseEventId = (o: Order) => `purchase-${o.id}`;
+export const leadEventId = (o: Order) => `lead-${o.id}`;
 
 const sha256 = (v: string) => createHash("sha256").update(v.trim().toLowerCase()).digest("hex");
 
@@ -52,23 +53,40 @@ export function purchaseEvent(o: Order, nowMs = Date.now()) {
   };
 }
 
-/** Sends the Purchase event once. Never throws: a Meta outage must not break an approval. */
-export async function sendPurchase(o: Order): Promise<"sent" | "skipped" | "failed"> {
+/** A free-proof request: the Lead the ads optimize for. Same event_id as the browser's Lead. */
+export function leadEvent(o: Order, nowMs = Date.now()) {
+  const p = purchaseEvent(o, nowMs);
+  return {
+    ...p,
+    event_name: "Lead",
+    event_time: Math.floor(Date.parse(o.createdAt) / 1000) || Math.floor(nowMs / 1000),
+    event_id: leadEventId(o),
+    custom_data: { currency: "USD", value: o.price / 100, content_type: "product", content_ids: [o.size], content_name: "Free proof" },
+  };
+}
+
+async function sendEvent(o: Order, kind: "Purchase" | "Lead"): Promise<"sent" | "skipped" | "failed"> {
   const pixel = Netlify.env.get("META_PIXEL_ID")?.trim();
   const token = (Netlify.env.get("META_CAPI_ACCESS_TOKEN") ?? Netlify.env.get("META_CAPI_TOKEN"))?.trim();
-  if (!pixel || !token || !o.ads?.consent || o.livemode === false || o.ads.purchaseSentAt) return "skipped";
+  const sentKey = kind === "Purchase" ? "purchaseSentAt" : "leadSentAt";
+  if (!pixel || !token || !o.ads?.consent || o.livemode === false || o.ads[sentKey]) return "skipped";
   try {
     const test = Netlify.env.get("META_TEST_EVENT_CODE")?.trim();
     const res = await fetch(`${GRAPH}/${encodeURIComponent(pixel)}/events?access_token=${encodeURIComponent(token)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ data: [purchaseEvent(o)], ...(test ? { test_event_code: test } : {}) }),
+      body: JSON.stringify({ data: [kind === "Purchase" ? purchaseEvent(o) : leadEvent(o)], ...(test ? { test_event_code: test } : {}) }),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    o.ads.purchaseSentAt = new Date().toISOString();
+    o.ads[sentKey] = new Date().toISOString();
     return "sent";
   } catch (e) {
-    console.warn("Meta CAPI Purchase failed:", e instanceof Error ? e.message : e);
+    console.warn(`Meta CAPI ${kind} failed:`, e instanceof Error ? e.message : e);
     return "failed";
   }
 }
+
+/** Sends the Purchase event once. Never throws: a Meta outage must not break an approval. */
+export const sendPurchase = (o: Order) => sendEvent(o, "Purchase");
+/** Sends the Lead event once for a free-proof request. Never throws. */
+export const sendLead = (o: Order) => sendEvent(o, "Lead");

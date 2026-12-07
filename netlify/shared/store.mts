@@ -66,9 +66,12 @@ export interface Order {
   refundedCents?: number;
   refundedAt?: string;
   proofSentAt?: string;               // first proof sent
+  lastProofSentAt?: string;           // newest proof emailed; payment reminders count from here
+  paymentDueAt?: string;              // approved but not paid yet (free proof or declined card)
+  reminders?: { at: string; kind: "day1" | "day3" }[]; // unpaid-proof reminders for the current proof
   sentToPrintAt?: string;
   // Meta ads: the buyer's cookie choice at checkout, and what CAPI needs (only kept with consent).
-  ads?: { consent: boolean; fbp?: string | null; fbc?: string | null; ip?: string | null; ua?: string | null; url?: string | null; purchaseSentAt?: string } | null;
+  ads?: { consent: boolean; fbp?: string | null; fbc?: string | null; ip?: string | null; ua?: string | null; url?: string | null; purchaseSentAt?: string; leadSentAt?: string } | null;
 }
 
 // Production data goes to the global store. Previews share a separate "-preview" store, so

@@ -8,9 +8,9 @@
   const DEFAULT_SIZE = "16x20";
   const prices = { "12x16": 295, "16x20": 395 };
   // Meta Pixel events (consent.js only sends them after the visitor accepts cookies).
-  const track = (event, extra) => {
+  const track = (event, extra, eventId) => {
     if (!window.bcTrack) return;
-    window.bcTrack(event, Object.assign({ content_type: "product", content_ids: [DEFAULT_SIZE], content_name: "Framed portrait " + sizeLabel[DEFAULT_SIZE], currency: "USD", value: prices[DEFAULT_SIZE] }, extra || {}));
+    window.bcTrack(event, Object.assign({ content_type: "product", content_ids: [DEFAULT_SIZE], content_name: "Framed portrait " + sizeLabel[DEFAULT_SIZE], currency: "USD", value: prices[DEFAULT_SIZE] }, extra || {}), eventId);
   };
 
   // Photo / rendering comparison: drag to reveal, with one sweep when it scrolls into view.
@@ -96,7 +96,7 @@
       }) });
       if (!res.ok) throw new Error();
       say("Sent. Check your inbox for the link from Burin & Co.");
-      track("Lead");
+      track("Contact");
     } catch {
       btn.disabled = false;
       say("That didn't send. Try again in a moment, or email support@burinandco.com.");
@@ -130,7 +130,6 @@
     const btn = $("pay");
     btn.disabled = true;
     btn.textContent = "Sending your photograph…";
-    track("Lead");
     try {
       const body = new FormData(form);
       body.set("flow", "free_proof");
@@ -142,7 +141,9 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.next) throw new Error(data.error || "That didn't go through. Try again in a moment.");
       try { sessionStorage.setItem("bc_first", $("first_name").value.trim()); } catch (e2) { /* private mode */ }
-      location.href = data.next;
+      // The free-proof request is the conversion the ads optimize for. Same event id as the server's CAPI Lead.
+      track("Lead", { content_name: "Free proof", value: data.value || prices[DEFAULT_SIZE] }, data.leadEventId);
+      setTimeout(() => { location.href = data.next; }, 400);
     } catch (ex) {
       showError(ex.message);
       btn.disabled = false;
