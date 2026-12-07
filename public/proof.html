@@ -54,7 +54,23 @@
   .pick input[type=text] { width: 100%; }
   .total-line { font-size: 1.1rem; margin: .25rem 0 0; }
   .fine { font-size: .9rem; color: #6b655b; }
-  @media (max-width: 860px) { .proof { grid-template-columns: 1fr; } }
+  /* Tap the drawing to see it full screen (pinch to zoom). */
+  #render { cursor: zoom-in; min-height: 12rem; background: #f3f1ec; }
+  .zoom-hint { text-align: center; font-size: .85rem; color: var(--muted); margin: .9rem 0 0; }
+  #lightbox { position: fixed; inset: 0; z-index: 60; background: rgba(20,20,20,.94); display: none; overflow: auto; touch-action: pinch-zoom pan-x pan-y; }
+  #lightbox.open { display: block; }
+  #lightbox img { display: block; width: 100%; max-width: 1600px; margin: 3.5rem auto 2rem; }
+  #lightbox button { position: fixed; top: .75rem; right: .75rem; font: 600 1rem/1 var(--body); background: #fff; color: #222; border: 0; border-radius: 99px; padding: .6rem 1rem; }
+  /* Phones: the price and a way to the approve button stay in reach. */
+  #stickybar { display: none; }
+  @media (max-width: 860px) {
+    .proof { grid-template-columns: 1fr; }
+    #stickybar.show { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; gap: .75rem; align-items: center; justify-content: space-between; background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(0,0,0,.08); padding: .7rem 1rem calc(.7rem + env(safe-area-inset-bottom)); }
+    #stickybar span { font-size: .9rem; color: var(--muted); line-height: 1.25; }
+    #stickybar strong { display: block; color: var(--ink); font: 400 1.35rem/1.1 var(--display); }
+    #stickybar .btn { white-space: nowrap; margin: 0; }
+    body.has-bar { padding-bottom: 5rem; }
+  }
 </style>
 </head>
 <body>
@@ -64,9 +80,11 @@
     <i class="pf-side t"></i><i class="pf-side r"></i><i class="pf-side b"></i><i class="pf-side l"></i>
     <div class="pf-mat"><div class="pf-window"><img id="render" alt="Your portrait proof" oncontextmenu="return false" draggable="false"></div></div>
     <span class="pf-glass"></span>
-  </div></div>
+  </div><p class="zoom-hint" id="zoom-hint" hidden>Tap the drawing to see it up close.</p></div>
   <div id="panel"><p>Loading your proof…</p></div>
 </div></section></main>
+<div id="lightbox" role="dialog" aria-label="Your proof, full size"><button type="button" id="lb-close">Close</button><img id="lb-img" alt="Your portrait proof, full size" oncontextmenu="return false" draggable="false"></div>
+<div id="stickybar" aria-hidden="true"><span>Your total<strong id="sb-total"></strong></span><button type="button" class="btn" id="sb-go">Choose size and approve</button></div>
 
 <script>
 (() => {
@@ -92,6 +110,26 @@
     window.bcTrack("Purchase", { content_type: "product", content_ids: [pu.size], currency: pu.currency, value: pu.value, num_items: 1 }, pu.eventId);
   }
 
+  // Phones: a bar with the total and a button that scrolls to the choices. It shows whenever the
+  // choices aren't filling the screen and the approve button isn't visible, so there's always a way forward.
+  function stickyBar(total, target, approve) {
+    const bar = document.getElementById("stickybar");
+    if (!bar || !target || !("IntersectionObserver" in window)) return;
+    const update = () => { document.getElementById("sb-total").textContent = total(); };
+    update();
+    panel.addEventListener("change", update);
+    document.getElementById("sb-go").onclick = () => target.scrollIntoView({ behavior: "smooth", block: "start" });
+    let picking = false, approveSeen = false;
+    const set = () => {
+      const show = !picking && !approveSeen && panel.contains(target); // hidden once the choices are gone (approved or changes sent)
+      bar.classList.toggle("show", show);
+      document.body.classList.toggle("has-bar", show);
+    };
+    // The choices count as "in view" only once they reach the top 60% of the screen.
+    new IntersectionObserver(([e]) => { picking = e.isIntersecting; set(); }, { rootMargin: "0px 0px -40% 0px" }).observe(target);
+    if (approve) new IntersectionObserver(([e]) => { approveSeen = e.isIntersecting; set(); }).observe(approve);
+  }
+
   const sid = p.get("session_id");
   const returned = sid
     ? fetch("/api/checkout-return", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session_id: sid }) }).catch(() => {})
@@ -113,7 +151,15 @@
         frame.style.setProperty("--fw", `${(200 / outerW).toFixed(2)}cqw`);
         frame.style.setProperty("--mw", `${(150 / outerW).toFixed(2)}cqw`);
       };
-      if (d.renderUrl) img.src = d.renderUrl;
+      if (d.renderUrl) {
+        const lb = document.getElementById("lightbox");
+        img.src = d.renderUrl;
+        document.getElementById("zoom-hint").hidden = false;
+        img.onclick = () => { document.getElementById("lb-img").src = img.src; lb.classList.add("open"); };
+        document.getElementById("lb-close").onclick = () => lb.classList.remove("open");
+        lb.onclick = (e) => { if (e.target === lb) lb.classList.remove("open"); };
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
+      }
       const intro = `<h1>Your ${esc(d.subject || "portrait")}, ready for review.</h1>
         <p class="lede">${esc(d.style)}, ${esc(d.size)}, ${esc(d.frame.toLowerCase())} frame${d.updatedFromNotes ? ". Updated with your notes." : "."}</p>`;
       if (!d.awaitingResponse) {
@@ -166,6 +212,7 @@
           capTimer = setTimeout(() => { if (baseUrl) img.src = `${baseUrl}&c=${encodeURIComponent(e.target.value.trim())}`; }, 700);
         });
         refresh();
+        stickyBar(() => document.getElementById("tot").textContent, panel.querySelector(".pick"), document.getElementById("approve"));
         const err = document.getElementById("err");
         document.getElementById("change").onclick = () => { document.getElementById("change-box").classList.add("open"); document.getElementById("note").focus(); };
         document.getElementById("approve").onclick = async (e) => {

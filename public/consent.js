@@ -142,7 +142,8 @@
     if (!cfg.metaPixelId && !cfg.ga4MeasurementId && !cfg.clarityProjectId) return;
     var v = choice();
     if (allowed()) start();
-    if (!v && !(cfg.consent === "opt-out" && gpc())) {
+    // No notice on proof pages: it covered the size and frame choices on phones. The footer link stays.
+    if (!v && !(cfg.consent === "opt-out" && gpc()) && !/^\/proof\.html$/.test(location.pathname)) {
       if (document.body) banner(); else document.addEventListener("DOMContentLoaded", banner);
     }
   }).catch(function () {});
