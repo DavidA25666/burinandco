@@ -95,6 +95,11 @@ export function createPaymentCheckout(opts: { orderId: string; customer?: string
   });
 }
 
+/** Closes a payment page that hasn't been paid, so it can't be used any more. Fails if it was already paid or closed. */
+export function expireCheckout(id: string) {
+  return stripe<{ id: string; status: string }>(`checkout/sessions/${encodeURIComponent(id)}/expire`, {});
+}
+
 export function verifyStripeSignature(payload: string, header: string | null, secret: string) {
   if (!header) return false;
   const parts = header.split(",").map((p) => p.split("=") as [string, string]);

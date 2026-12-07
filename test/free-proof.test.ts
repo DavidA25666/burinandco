@@ -82,6 +82,19 @@ describe("free proof first", () => {
     expect(stripe.body).toContain("unit_amount%5D=29500");
   });
 
+  it("lets someone who approved but didn't pay change their choice, and closes the old payment page", async () => {
+    const o = makeOrder({ status: "payment_due", freeProof: true, card: null, paidAt: undefined, shipping: null, size: "16x20", frame: "walnut", price: 39500, checkoutSessionId: "cs_old" } as any);
+    seed(o);
+    const t = sign(`proof:${o.id}`);
+    const got = await (await proof(new Request(`${BASE}/api/proof?o=${o.id}&t=${encodeURIComponent(t)}`))).json();
+    expect(got.choose).toBe(true);
+    expect(got.options.sizes.length).toBeGreaterThan(1);
+    const res = await proof(new Request(`${BASE}/api/proof`, { method: "POST", body: JSON.stringify({ o: o.id, t, action: "approve", choice: { size: "12x16", frame: "ebony" } }) }));
+    expect((await res.json()).checkoutUrl).toContain("checkout.stripe.com");
+    expect(readOrder(o.id)).toMatchObject({ size: "12x16", frame: "ebony", price: 29500, status: "payment_due", checkoutSessionId: "cs_test_1" });
+    expect(calls.some((c) => c.url.endsWith("checkout/sessions/cs_old/expire"))).toBe(true);
+  });
+
   it("rejects a frame that isn't offered", async () => {
     const o = makeOrder({ status: "proof_sent", freeProof: true, card: null, paidAt: undefined, shipping: null });
     seed(o);

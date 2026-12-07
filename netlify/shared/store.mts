@@ -66,6 +66,7 @@ export interface Order {
   refundedCents?: number;
   refundedAt?: string;
   proofSentAt?: string;               // first proof sent
+  checkoutSessionId?: string;         // newest Stripe payment page for this order (older ones are expired)
   lastProofSentAt?: string;           // newest proof emailed; payment reminders count from here
   paymentDueAt?: string;              // approved but not paid yet (free proof or declined card)
   reminders?: { at: string; kind: "day1" | "day3" }[]; // unpaid-proof reminders for the current proof

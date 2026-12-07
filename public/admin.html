@@ -91,7 +91,7 @@
     needs_review: ["Needs your review", "act"],
     proof_sent: ["Waiting on customer", ""],
     changes_requested: ["Changes requested", "act"],
-    payment_due: ["Approved, card declined", "bad"],
+    payment_due: ["Approved, waiting on payment", "act"],
     customer_approved: ["Approved and paid, send to print", "act"],
     sent_to_print: ["Sent to print", "done"],
     archived: ["Archived", ""],
@@ -201,7 +201,7 @@
         <h3>Send to print</h3>
         ${o.status === "sent_to_print" ? `<p>Sent to print${o.printOrderRef ? `: <strong>${esc(o.printOrderRef)}</strong>` : ""}.</p>
         ${fw ? `<p class="hint">Sent through the FinerWorks API from v${fw.printVersion}, product code ${esc(fw.productCode)}. ${fw.testMode ? "Test orders aren't billed or printed; set FINERWORKS_LIVE to true in Netlify for real orders." : "Check its progress in your FinerWorks account."}</p>` : ""}` : `
-        <p class="hint">${o.status === "customer_approved" ? "The customer approved v" + n + "." : "The customer hasn't approved yet."} ${o.paid ? "" : o.status === "payment_due" ? "<strong>Their card was declined; sending unlocks once they pay on the payment page.</strong>" : "<strong>Not paid yet: the card is charged when the customer approves.</strong>"} Make the print file, then send it to FinerWorks (or order it by hand and record the lab's order number below).</p>
+        <p class="hint">${o.status === "customer_approved" ? "The customer approved v" + n + "." : "The customer hasn't approved yet."} ${o.paid ? "" : o.status === "payment_due" ? `<strong>${o.freeProof ? "They approved and were sent to the payment page" : "Their card was declined"}; sending unlocks once they pay on the payment page.</strong>` : "<strong>Not paid yet: the card is charged when the customer approves.</strong>"} Make the print file, then send it to FinerWorks (or order it by hand and record the lab's order number below).</p>
         ${o.printFile ? `<p><a href="${o.printFileUrl}" download="burin-${o.id.slice(0, 8)}-v${o.printFile.version}-print.jpg">Download print file</a> (v${o.printFile.version}, ${o.printFile.width} × ${o.printFile.height} px at ${o.printFile.dpi} dpi)${o.printFile.version !== n ? ". <strong>This is from an older version; make it again.</strong>" : ""}</p>` : ""}
         ${o.printStatus === "preparing" ? `<p>Making the print file (upscaling, then fitting to the frame). This takes a few minutes and the page refreshes on its own.</p>` : ""}
         ${o.printStatus === "failed" ? `<p class="form-error">Print file failed: ${esc(o.printError || "")}</p>` : ""}
