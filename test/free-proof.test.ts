@@ -6,6 +6,7 @@ import { sign } from "../netlify/shared/sign.mts";
 const { default: createOrder } = await import("../netlify/functions/create-order.mts");
 const { default: proof } = await import("../netlify/functions/proof.mts");
 const { handleCompletedSession } = await import("../netlify/shared/checkout-complete.mts");
+const { runOrderAction } = await import("../netlify/shared/order-actions.mts");
 
 const BASE = "https://burinandco.com";
 const ctx = { geo: { country: { code: "US" } } } as any;
@@ -28,6 +29,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", async (url: string, init: any) => {
     calls.push({ url: String(url), body: init?.body ? String(init.body) : "" });
     if (String(url).includes("render-background")) return new Response(null, { status: 202 });
+    if (String(url).includes("api.resend.com")) return Response.json({ id: "em_1" });
     if (String(url).includes("checkout/sessions")) return Response.json({ id: "cs_test_1", url: "https://checkout.stripe.com/c/pay/cs_test_1" });
     return new Response("{}", { status: 503 });
   });
@@ -99,5 +101,25 @@ describe("free proof first", () => {
     expect(saved.status).toBe("customer_approved");
     expect(saved.shipping?.address.line1).toBe("1 Elm St");
     expect(saved.shipping?.phone).toBe("+16175550100");
+  });
+
+  it("renders a free proof from the dashboard for someone who left at the card page", async () => {
+    const o = makeOrder({ status: "awaiting_card", card: null, paidAt: undefined, renders: [] });
+    seed(o);
+    const r = await runOrderAction(BASE, "regenerate", readOrder(o.id));
+    expect(r.order.status).toBe("rendering");
+    expect(readOrder(o.id).freeProof).toBe(true);
+    expect(calls.some((c) => c.url.includes("render-background"))).toBe(true);
+  });
+
+  it("puts a personal note in place of the standard opening of the proof email", async () => {
+    env.set("RESEND_API_KEY", "re_test"); env.set("FROM_EMAIL", "studio@burinandco.com");
+    const o = makeOrder({ status: "needs_review", freeProof: true, card: null, paidAt: undefined });
+    seed(o);
+    await runOrderAction(BASE, "send_proof", readOrder(o.id), { note: "Sorry we missed you.\n\nHere is your drawing <3" });
+    const mail = JSON.parse(calls.find((c) => c.url.includes("api.resend.com"))!.body);
+    expect(mail.html).toContain("<p>Sorry we missed you.</p><p>Here is your drawing &lt;3</p>");
+    expect(mail.html).not.toContain("is ready for your review");
+    expect(mail.html).toContain("you choose the size, the frame");
   });
 });
