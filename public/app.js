@@ -59,7 +59,9 @@
   function update() {
     const v = (name) => form.querySelector(`input[name="${name}"]:checked`);
     $("sCat").textContent = label(v("category"));
-    $("sStyle").textContent = v("style").closest("label").querySelector("strong").textContent;
+    const styleName = v("style").closest("label").querySelector("strong").textContent;
+    $("sStyle").textContent = styleName;
+    $("stylePickName").textContent = styleName;
   }
   form.addEventListener("input", update);
   form.addEventListener("change", update);
@@ -124,7 +126,6 @@
     const photo = $("photo").files[0];
     if (!photo) return showError("Add a photograph of what we're drawing.");
     if (!$("first_name").value.trim()) return showError("Add your first name.");
-    if (!$("last_name").value.trim()) return showError("Add your last name.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("email").value.trim())) return showError("Check your email address.");
 
     const btn = $("pay");
