@@ -50,10 +50,16 @@ describe("free proof first", () => {
     expect(calls.some((c) => c.url.includes("stripe"))).toBe(false);
   });
 
-  it("requires a last name", async () => {
+  it("needs only a first name", async () => {
     const res = await request("ann@example.com", { last_name: "" });
+    expect(res.status).toBe(200);
+    expect((await res.json()).ok).toBe(true);
+  });
+
+  it("still requires a first name", async () => {
+    const res = await request("ann@example.com", { first_name: "" });
     expect(res.status).toBe(400);
-    expect((await res.json()).error).toMatch(/last name/);
+    expect((await res.json()).error).toMatch(/first name/);
   });
 
   it("allows one free proof per email", async () => {

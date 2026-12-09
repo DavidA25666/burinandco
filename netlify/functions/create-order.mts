@@ -98,7 +98,7 @@ export default async (req: Request, context: Context) => {
   }
 };
 
-// Free proof first: just the photo, subject, style, name and email. We start drawing right away, a
+// Free proof first: just the photo and a first name and email (subject and style have defaults). We start drawing right away, a
 // person checks the proof before it goes out, and size, frame, caption and payment come on the proof page.
 const FREE_DEFAULT = { size: "16x20" as SizeId, frame: "walnut" as FrameId };
 const dailyCap = () => Math.max(0, Number(Netlify.env.get("FREE_PROOF_DAILY_CAP") ?? 25) || 0);
@@ -116,7 +116,6 @@ async function freeProof(form: FormData, req: Request, context: Context, setting
   if (photo.size > 5.5 * 1024 * 1024) return bad("That photo is too large. Use one under 5 MB.");
   if (!/^image\/(jpeg|png|webp)$/.test(photo.type)) return bad("Upload a JPG, PNG or WebP photo.");
   if (!first) return bad("Add your first name.");
-  if (!last) return bad("Add your last name.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad("Check your email address.");
   if (!STYLES[style] || !CATEGORIES[category]) return bad("Choose a subject and a style.");
 
@@ -136,7 +135,7 @@ async function freeProof(form: FormData, req: Request, context: Context, setting
   const id = crypto.randomUUID();
   const photoKey = `photo/${id}`;
   await filesStore().set(photoKey, await photo.arrayBuffer());
-  const name = `${first} ${last}`;
+  const name = last ? `${first} ${last}` : first;
   const order: Order = {
     id, createdAt: new Date().toISOString(), status: "rendering", freeProof: true,
     customer: { name, email }, category, style, ...FREE_DEFAULT, collector: false, shipping: null,

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Archivo:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 <header class="top">
@@ -61,7 +61,7 @@
     <div class="wrap">
       <div class="sec-head">
         <h2>Commission a portrait</h2>
-        <p class="sub">Three short steps and no card. See your proof first, then decide.</p>
+        <p class="sub">Two short steps and no card. See your proof first, then decide.</p>
       </div>
       <form id="order" class="order" novalidate>
         <div class="steps">
@@ -78,6 +78,26 @@
               <img id="photoPrev" alt="" hidden>
               <span id="photoTxt"><strong>Upload a photograph</strong><br>A clean side or three-quarter view works best. You can send more later.</span>
             </label>
+            <details class="style-pick" id="stylePick">
+              <summary>Style: <strong id="stylePickName">Engraved</strong> <span class="change">Change</span></summary>
+            <div class="styles">
+                <label class="style">
+                  <input type="radio" name="style" value="engraved" checked>
+                  <img src="img/art-engraved.webp" srcset="img/art-engraved-768.webp 768w, img/art-engraved.webp 1400w" sizes="(max-width: 800px) 100vw, 1100px" alt="Engraved: a black Corvette Sting Ray in fine black line engraving on cream paper" width="1400" height="560" loading="lazy">
+                  <span><strong>Engraved</strong> Black ink on warm cotton rag. Classic, like a vintage patent plate.</span>
+                </label>
+                <label class="style">
+                  <input type="radio" name="style" value="studio">
+                  <img src="img/art-studio.webp" srcset="img/art-studio-768.webp 768w, img/art-studio.webp 1400w" sizes="(max-width: 800px) 100vw, 1100px" alt="Studio: a silver Mustang fastback in a polished color rendering on white paper" width="1400" height="560" loading="lazy">
+                  <span><strong>Studio</strong> A designer's hand rendering in your car's true color, polished like a concept-car presentation.</span>
+                </label>
+                <label class="style">
+                  <input type="radio" name="style" value="heritage">
+                  <img src="img/art-heritage.webp" srcset="img/art-heritage-768.webp 768w, img/art-heritage.webp 1400w" sizes="(max-width: 800px) 100vw, 1100px" alt="Heritage: a red Ferrari F40 painted in gouache on an ivory backdrop" width="1400" height="560" loading="lazy">
+                  <span><strong>Heritage</strong> A gouache painting in the manner of classic mid-century automotive advertising art.</span>
+                </label>
+              </div>
+            </details>
             <div class="later" id="later">
               <button type="button" class="later-toggle" id="laterBtn" aria-expanded="false" aria-controls="laterBox">No photo handy? Send it later</button>
               <div class="later-box" id="laterBox" hidden>
@@ -92,37 +112,17 @@
             </div>
           </fieldset>
 
-          <fieldset>
-            <legend><span class="n">II.</span> Choose a style</legend>
-            <div class="styles">
-              <label class="style">
-                <input type="radio" name="style" value="engraved" checked>
-                <img src="img/art-engraved.webp" srcset="img/art-engraved-768.webp 768w, img/art-engraved.webp 1400w" sizes="(max-width: 800px) 100vw, 1100px" alt="Engraved: a black Corvette Sting Ray in fine black line engraving on cream paper" width="1400" height="560" loading="lazy">
-                <span><strong>Engraved</strong> Black ink on warm cotton rag. Classic, like a vintage patent plate.</span>
-              </label>
-              <label class="style">
-                <input type="radio" name="style" value="studio">
-                <img src="img/art-studio.webp" srcset="img/art-studio-768.webp 768w, img/art-studio.webp 1400w" sizes="(max-width: 800px) 100vw, 1100px" alt="Studio: a silver Mustang fastback in a polished color rendering on white paper" width="1400" height="560" loading="lazy">
-                <span><strong>Studio</strong> A designer's hand rendering in your car's true color, polished like a concept-car presentation.</span>
-              </label>
-              <label class="style">
-                <input type="radio" name="style" value="heritage">
-                <img src="img/art-heritage.webp" srcset="img/art-heritage-768.webp 768w, img/art-heritage.webp 1400w" sizes="(max-width: 800px) 100vw, 1100px" alt="Heritage: a red Ferrari F40 painted in gouache on an ivory backdrop" width="1400" height="560" loading="lazy">
-                <span><strong>Heritage</strong> A gouache painting in the manner of classic mid-century automotive advertising art.</span>
-              </label>
-            </div>
-          </fieldset>
 
           <fieldset>
-            <legend><span class="n">III.</span> Where should we send your proof?</legend>
+            <legend><span class="n">II.</span> Where should we send your proof?</legend>
             <div class="plaque-fields">
               <label for="first_name">First name <input id="first_name" name="first_name" autocomplete="given-name" required></label>
-              <label for="last_name">Last name <input id="last_name" name="last_name" autocomplete="family-name" required></label>
-            </div>
-            <div class="plaque-fields one">
               <label for="email">Email for your proof <input id="email" name="email" type="email" autocomplete="email" required></label>
             </div>
-            <label class="notes" for="notes">Anything we should know? (optional) <textarea id="notes" name="notes" maxlength="600" rows="2" placeholder="For example: draw it with the hardtop on, or match the second photo's wheels."></textarea></label>
+            <details class="note-pick">
+              <summary>Add a note for the artist (optional)</summary>
+              <label class="notes" for="notes">Anything we should know? <textarea id="notes" name="notes" maxlength="600" rows="2" placeholder="For example: draw it with the hardtop on, or match the second photo's wheels."></textarea></label>
+            </details>
           </fieldset>
         </div>
 
@@ -211,6 +211,6 @@
 </footer>
 <script src="consent.js"></script>
 <script src="shrink-photo.js?v=2"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

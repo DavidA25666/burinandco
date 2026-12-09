@@ -122,7 +122,16 @@ legend { font: 400 26px/1.2 var(--display); margin-bottom: 18px; padding: 0; dis
 .plaque-fields input, .notes input, .notes textarea { font: 400 16px/1.3 var(--body); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); padding: 12px 14px; width: 100%; }
 .notes textarea { line-height: 1.4; resize: vertical; }
 .plaque-fields input:focus, .notes input:focus, .notes textarea:focus { outline: 2px solid var(--ox); outline-offset: 0; }
-.notes { margin-top: 14px; }
+.notes { margin-top: 10px; }
+.style-pick, .note-pick { margin-top: 14px; border: 1px solid var(--rule); background: var(--sheet); }
+.style-pick summary, .note-pick summary { cursor: pointer; list-style: none; padding: 12px 14px; font: 500 14px/1.3 var(--body); color: var(--ink); display: flex; gap: 6px; align-items: baseline; }
+.style-pick summary::-webkit-details-marker, .note-pick summary::-webkit-details-marker { display: none; }
+.style-pick .change { margin-left: auto; color: var(--ox); text-decoration: underline; font-size: 13px; }
+.style-pick[open] .change { visibility: hidden; }
+.note-pick summary { color: var(--ox); text-decoration: underline; border: 0; }
+.note-pick { border: 0; background: none; }
+.note-pick summary { padding: 4px 0; }
+.style-pick .styles { padding: 0 14px 14px; }
 .caption-field { margin-top: 18px; }
 .hint { font-size: 14px; color: var(--soft); margin: 12px 0 0; }
 
