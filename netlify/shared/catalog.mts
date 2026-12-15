@@ -141,6 +141,10 @@ export function aspectFor(size: string, category: string) {
   return categoryInfo(category).portrait ? a.split(":").reverse().join(":") : a;
 }
 
+// David, 2026-12-15: the photo's real surroundings kept showing up mirrored in the paint and glass.
+// Cars only, every style. Style highlights (body-line highlights, chrome) are still allowed.
+export const CAR_NO_REFLECTIONS = "Remove every reflection the photo shows on the car's door panels, fenders, hood, trunk, roof and windows: no mirrored trees, sky, clouds, buildings, power lines, people, the photographer, other cars or ground. Paint those panels as the car's own clean, even color with only the simple shading and highlights this style calls for, and draw the windows and windshield as clean, evenly tinted glass with no reflected scenery.";
+
 export function buildPrompt(style: string, category: string, customerNotes?: string | null, adjustment?: string | null) {
   const c = categoryInfo(category);
   const st = styleInfo(style);
@@ -149,6 +153,7 @@ export function buildPrompt(style: string, category: string, customerNotes?: str
     fill(st.intro),
     `Accuracy matters most: keep ${c.fidelity} exactly as in the photo, from the same viewing angle. Do not add, remove or invent anything.`,
     `Style: ${fill(st.prompt)}.`,
+    ...(category === "automobile" ? [CAR_NO_REFLECTIONS] : []),
     fill(st.setting),
     fill(st.finish),
   ];
