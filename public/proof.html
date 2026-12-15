@@ -95,6 +95,7 @@
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
   function finished(html) { panel.innerHTML = `<div class="done">${html}</div>`; }
+  const giftDay = (iso) => { const d = new Date(iso), n = Number(d.toLocaleDateString("en-US", { day: "numeric", timeZone: "America/New_York" })); return `${d.toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" })}, ${d.toLocaleDateString("en-US", { month: "long", timeZone: "America/New_York" })} ${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"}`; };
   const giftLink = (url) => url ? `<p style="margin-top:1rem"><a class="btn secondary" href="${esc(url)}">Print your gift card</a></p><p class="fine">We also emailed you the link.</p>` : "";
 
   async function respond(action, note, choice) {
@@ -169,7 +170,7 @@
         return;
       }
       const price = "$" + (d.price / 100).toLocaleString("en-US");
-      const giftNote = d.giftOffer ? `<p class="gift-offer"><strong>Something to give on the day.</strong> Complete your order by ${new Date(d.giftOffer.until).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} and we'll email you a printable gift card with your drawing, to put under the tree while the framed print is made.</p>` : "";
+      const giftNote = d.giftOffer ? `<p class="gift-offer"><strong>Giving this as a gift?</strong> Approve and complete your order by ${giftDay(d.giftOffer.until)}, and we'll email you a printable gift card with your drawing on it to give as a gift while the framed print is made and shipped.</p>` : "";
       const plaque = d.plaque && d.plaque[0] ? ` and check the spelling of your plaque: <strong>${esc(d.plaque[0])}${d.plaque[1] ? " / " + esc(d.plaque[1]) : ""}</strong>` : "";
       const caption = d.caption ? `, and check the spelling of the line under the art: <strong>${esc(d.caption.toUpperCase())}</strong>` : "";
       if (d.choose && d.options) {

@@ -353,7 +353,7 @@
         <label class="label" for="fu-note" style="margin-top:.75rem">Message <span class="hint">Starts with their first name. {subject} becomes "car", "truck" and so on. Under it: their drawing, then a button to the proof.</span></label>
         <textarea id="fu-note" rows="9" maxlength="3000">${esc(fuDraft.note)}</textarea>
         <label style="display:flex;gap:.5rem;align-items:flex-start;margin-top:.75rem"><input type="checkbox" id="fu-offer" ${fuDraft.offer ? "checked" : ""}>
-          <span><strong>Add the gift card offer.</strong> <span class="hint">Pay within ${fu.offerDays} days of this email and we email them a printable 5 × 7 card with their drawing to give on Christmas. No price change.</span></span></label>
+          <span><strong>Add the gift card offer.</strong> <span class="hint">Pay within ${fu.offerDays} days of this email and we email them a printable 5 × 7 card with their drawing to give as a gift. No price change.</span></span></label>
         <div class="actions">
           <button class="btn secondary" id="fu-preview-btn">Preview email</button>
           <button class="btn" id="fu-send">Send to ${fuTicked.size} ticked</button>
