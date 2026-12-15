@@ -24,3 +24,9 @@
   for = "/*.js"
   [headers.values]
     Cache-Control = "public, max-age=0, must-revalidate"
+
+# Temporary (PR not to be merged): let Meta Ads Manager fetch these video files.
+[[headers]]
+  for = "/social/ns-video/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
