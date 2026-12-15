@@ -1,7 +1,7 @@
 // Follow-up for proofs that haven't been paid for: the dashboard lists them with whether the
 // customer opened the email and the proof page, and David writes one note and presses send.
 // Nothing here sends on its own. Burin never offers discounts. The only offer (David, 2026-12-15)
-// is a printable gift card with their drawing, to give on Christmas while the frame is made: it's
+// is a printable gift card with their drawing, to give as a gift while the frame is made: it's
 // theirs if they approve and pay within OFFER_DAYS of the follow-up.
 import { listOrders, saveOrder, log, type Order } from "./store.mts";
 import { sign } from "./sign.mts";
@@ -41,7 +41,7 @@ export function giftCardEmail(origin: string, o: Order) {
   return {
     to: o.customer.email,
     subject: "Your printable Burin & Co. gift card",
-    html: `<p>${esc(o.customer.name.split(" ")[0])},</p><p>Thank you for your order. Here is the printable gift card with the drawing of ${subj ? `your ${esc(subj)}` : "your portrait"}, so there's something to give on the day while the framed print is made and shipped.</p>${button(giftCardLink(origin, o), "Open your gift card")}<p>Add a To and From line on the page, then print it on letter paper and trim along the guide. It's sized to fit a standard 5 × 7 card envelope.</p><p>Burin &amp; Co.</p>`,
+    html: `<p>${esc(o.customer.name.split(" ")[0])},</p><p>Thank you for your order. Here is the printable gift card with the drawing of ${subj ? `your ${esc(subj)}` : "your portrait"}, to give as a gift while the framed print is made and shipped.</p>${button(giftCardLink(origin, o), "Open your gift card")}<p>Add a To and From line on the page, then print it on letter paper and trim along the guide. It's sized to fit a standard 5 × 7 card envelope.</p><p>Burin &amp; Co.</p>`,
   };
 }
 
@@ -55,7 +55,13 @@ export async function deliverGiftCard(origin: string, o: Order) {
   await saveOrder(o);
 }
 
-const longDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "America/New_York" });
+// "Friday, December 18th" in New York time.
+const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+const longDay = (iso: string) => {
+  const d = new Date(iso);
+  const day = Number(d.toLocaleDateString("en-US", { day: "numeric", timeZone: "America/New_York" }));
+  return `${d.toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" })}, ${d.toLocaleDateString("en-US", { month: "long", timeZone: "America/New_York" })} ${ordinal(day)}`;
+};
 
 export function proofLink(origin: string, o: Order) {
   return `${origin}/proof.html?o=${o.id}&t=${sign(`proof:${o.id}`)}`;
@@ -71,8 +77,8 @@ export function followupEmail(origin: string, o: Order, opts: { subject?: string
   const img = `${origin}/api/proof-image?o=${o.id}&t=${encodeURIComponent(token)}&v=${o.renders.length}&c=${encodeURIComponent(o.caption ?? "")}`;
   const offer = opts.offer && opts.until
     ? `<div style="border:1px solid #B8955A;background:#FBF7EF;padding:14px 16px;margin:20px 0;font-family:Arial,sans-serif;font-size:15px;line-height:1.5">
-        <strong style="letter-spacing:.06em;text-transform:uppercase;font-size:12px;color:#7A5A1E">Something to give on the day</strong><br>
-        Approve and complete your order by ${esc(longDay(opts.until))} and we'll email you a printable gift card with your drawing on it, to put under the tree while the framed print is made and shipped.</div>`
+        <strong style="font-size:16px">Giving this as a gift?</strong><br>
+        Approve and complete your order by ${esc(longDay(opts.until))}, and we'll email you a printable gift card with your drawing on it to give as a gift while the framed print is made and shipped.</div>`
     : "";
   return {
     to: o.customer.email,
