@@ -15,3 +15,15 @@ describe("Studio (more hand-drawn) lab candidate", () => {
     expect(buildPrompt("studio", "automobile")).toContain("perfectly blended marker gradients");
   });
 });
+
+describe("Car renders drop the photo's reflections", () => {
+  it("adds the no-reflection line to every customer style for cars", () => {
+    for (const id of Object.keys(STYLES)) {
+      const p = buildPrompt(id, "automobile");
+      expect(p).toContain("Remove every reflection the photo shows on the car's door panels, fenders, hood, trunk, roof and windows");
+    }
+  });
+  it("leaves other subjects alone", () => {
+    expect(buildPrompt("studio", "yacht")).not.toContain("Remove every reflection");
+  });
+});
