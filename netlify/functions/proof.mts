@@ -8,6 +8,9 @@ import { getSettings } from "../shared/ops-store.mts";
 import { priceCents } from "../shared/pricing.mts";
 import { cleanCaption } from "../shared/caption.mts";
 import { sendPurchase, purchaseEventId } from "../shared/meta.mts";
+import { activeOffer, earnGiftCard, deliverGiftCard, giftCardLink } from "../shared/followup.mts";
+
+const BOT = /bot|crawl|spider|preview|headless|scanner|proofpoint|mimecast|barracuda|safelinks/i;
 
 export default async (req: Request) => {
   const url = new URL(req.url);
@@ -27,6 +30,15 @@ export default async (req: Request) => {
   const orderable = Object.entries(SIZES).filter(([, s]) => !s.retired);
 
   if (req.method === "GET") {
+    // Counts the customer opening their proof, for the dashboard's follow-up list. Only while the
+    // proof waits on them; link checkers and bots don't count.
+    if ((order.status === "proof_sent" || order.status === "payment_due") && !order.paidAt && !BOT.test(req.headers.get("user-agent") ?? "")) {
+      const now = new Date().toISOString();
+      order.proofViews = { first: order.proofViews?.first ?? now, last: now, count: (order.proofViews?.count ?? 0) + 1 };
+      if (order.proofViews.count === 1) log(order, "Customer opened the proof page");
+      await saveOrder(order);
+    }
+    const offer = activeOffer(order);
     const settings = choosing ? await getSettings() : null;
     return Response.json({
       firstName: order.customer.name.split(" ")[0],
@@ -52,6 +64,9 @@ export default async (req: Request) => {
       } : null,
       awaitingResponse: order.status === "proof_sent" || order.status === "payment_due",
       paymentDue: order.status === "payment_due",
+      // The follow-up's gift-card offer while it's open, and the card once they've paid in time.
+      giftOffer: offer ? { until: offer.until } : null,
+      giftCardUrl: order.giftCard ? giftCardLink(origin, order) : null,
       // For the browser Pixel's Purchase event (deduplicated with the server's CAPI event by id).
       purchase: order.paidAt && order.card ? { eventId: purchaseEventId(order), value: order.price / 100, currency: "USD", size: order.size } : null,
     });
@@ -89,6 +104,7 @@ export default async (req: Request) => {
         order.paymentIntentId = pi.id;
         order.paidAt = new Date().toISOString();
         log(order, `Customer approved version ${v}; charged ${amount}`);
+        earnGiftCard(order);
       } catch (e) {
         if (!(e instanceof StripeError)) throw e;
         // Declined, or the bank wants the customer to confirm: send them to a normal payment page.
@@ -118,11 +134,12 @@ export default async (req: Request) => {
     order.status = "customer_approved";
     if (order.paidAt) await sendPurchase(order);
     await saveOrder(order);
+    await deliverGiftCard(origin, order);
     await notifyOwner(
       `Approved: ${order.customer.name}'s portrait is ready to print`,
       `<p>${esc(order.customer.name)} approved version ${v}${order.card ? ` and their card was charged ${amount}` : ""}. Make the print file and send it to FinerWorks from your dashboard.</p>${admin}`,
     );
-    return Response.json({ status: order.status, purchase: order.paidAt && order.card ? { eventId: purchaseEventId(order), value: order.price / 100, currency: "USD", size: order.size } : null });
+    return Response.json({ status: order.status, giftCardUrl: order.giftCard ? giftCardLink(origin, order) : null, purchase: order.paidAt && order.card ? { eventId: purchaseEventId(order), value: order.price / 100, currency: "USD", size: order.size } : null });
   }
 
   if (body.action === "changes") {

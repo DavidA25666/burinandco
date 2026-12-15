@@ -5,6 +5,8 @@ import { SIZES, FRAMES, styleInfo, categoryInfo } from "../shared/catalog.mts";
 import { checkFinerworks, finerworksCode, codeEnvName, finerworksLive } from "../shared/finerworks.mts";
 import { runOrderAction, printFileProblem, ActionError } from "../shared/order-actions.mts";
 import { audit } from "../shared/ops-store.mts";
+import { wrap } from "../shared/email.mts";
+import { unpaidProofs, sendFollowups, followupEmail, isUnpaidProof, OFFER_DAYS, DEFAULT_NOTE, DEFAULT_SUBJECT } from "../shared/followup.mts";
 
 function view(o: Order, origin: string) {
   return {
@@ -33,6 +35,10 @@ export default async (req: Request) => {
 
   try {
     if (req.method === "GET") {
+      // Unpaid proofs, with whether each customer opened the email and the proof page.
+      if (new URL(req.url).searchParams.get("followup") === "1") {
+        return Response.json({ ...(await unpaidProofs(origin)), defaultNote: DEFAULT_NOTE, defaultSubject: DEFAULT_SUBJECT });
+      }
       const showAll = new URL(req.url).searchParams.get("all") === "1";
       const orders = (await listOrders()).filter(
         (o) => showAll || (o.status !== "archived" && o.status !== "awaiting_payment" && o.status !== "awaiting_card"),
@@ -40,8 +46,25 @@ export default async (req: Request) => {
       return Response.json({ orders: orders.map((o) => view(o, origin)) });
     }
 
-    const { action, id, note, force } = await req.json();
+    const body = await req.json();
+    const { action, id, note, force } = body;
     if (action === "finerworks_check") return Response.json(await checkFinerworks());
+    // The follow-up email as the customer would see it. Sends nothing.
+    if (action === "followup_preview") {
+      const o = (await listOrders()).find((x) => x.id === id && isUnpaidProof(x));
+      if (!o) return fail("Pick an unpaid proof to preview.", 404);
+      const until = new Date(Date.now() + OFFER_DAYS * 86_400_000).toISOString();
+      const mail = followupEmail(origin, o, { subject: body.subject, note, offer: !!body.offer, until });
+      return Response.json({ to: mail.to, subject: mail.subject, html: wrap(mail.html) });
+    }
+    // Sent only when David presses send on the dashboard, to the proofs he ticked.
+    if (action === "send_followups") {
+      const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+      if (!ids.length) return fail("Tick at least one proof.", 400);
+      const result = await sendFollowups(origin, { ids, subject: body.subject, note, offer: !!body.offer });
+      await audit("dashboard", "followup:send", { ids, offer: !!body.offer, sent: result.sent.length, failed: result.failed.length });
+      return Response.json(result);
+    }
     // Refunds are HQ-only, so money only moves with HQ's confirmation and audit log.
     if (action === "refund_order") return fail("Refund from Tenfold HQ.", 400);
     const order = await getOrder(id);

@@ -71,6 +71,12 @@ export interface Order {
   paymentDueAt?: string;              // approved but not paid yet (free proof or declined card)
   reminders?: { at: string; kind: "day1" | "day3" }[]; // unpaid-proof reminders for the current proof
   sentToPrintAt?: string;
+  // Proof page opens by the customer (counted while the proof waits on them; bots are skipped).
+  proofViews?: { first: string; last: string; count: number } | null;
+  // Follow-ups David sent from the dashboard, and the gift-card offer they carried (see followup.mts).
+  followups?: { at: string; offer: "giftcard" | null }[];
+  offer?: { kind: "giftcard"; until: string; sentAt: string } | null;
+  giftCard?: { earnedAt: string; emailedAt: string | null } | null;
   // Meta ads: the buyer's cookie choice at checkout, and what CAPI needs (only kept with consent).
   ads?: { consent: boolean; fbp?: string | null; fbc?: string | null; ip?: string | null; ua?: string | null; url?: string | null; purchaseSentAt?: string; leadSentAt?: string } | null;
 }

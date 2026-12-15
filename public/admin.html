@@ -41,6 +41,21 @@
   .fw-check ul { margin: .4rem 0 0; padding-left: 1.1rem; overflow-wrap: anywhere; }
   .fw-check .ok { color: #2E6B45; }
   .fw-check .no { color: var(--error); }
+  .fu-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  .fu-table th { text-align: left; font-weight: 600; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: .4rem .5rem; border-bottom: 1px solid var(--line); }
+  .fu-table td { padding: .55rem .5rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .fu-table img { width: 64px; height: 48px; object-fit: cover; border: 1px solid var(--line); display: block; background: var(--paper); }
+  .fu-table small { display: block; color: var(--muted); }
+  .seen { display: inline-block; font-size: .8rem; font-weight: 600; padding: .12rem .5rem; border-radius: 99px; white-space: nowrap; }
+  .seen.yes { background: #E3E8DC; color: #2F4A2A; }
+  .seen.no { background: #EFEDE8; color: var(--muted); }
+  .seen.bad { background: #F2D6D6; color: var(--error); }
+  .fu-picks { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 1rem; }
+  .fu-picks button { font: inherit; font-size: .85rem; padding: .3rem .7rem; border: 1px solid var(--line); background: var(--paper); border-radius: 99px; cursor: pointer; }
+  .fu-sum { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin: .25rem 0 1rem; color: var(--muted); }
+  .fu-sum strong { color: var(--ink); font-size: 1.3rem; display: block; font-weight: 600; }
+  #fu-preview { width: 100%; height: 1000px; border: 1px solid var(--line); background: #fff; margin-top: .75rem; }
+  .fu-wrap { overflow-x: auto; }
   @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .compare { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -57,6 +72,7 @@
 
   <div class="layout" id="app" hidden>
     <div>
+      <button class="btn" id="fu-open" style="width:100%;margin-bottom:1rem">Follow up on unpaid proofs</button>
       <div class="toolbar"><strong>Orders</strong><label><input type="checkbox" id="show-all"> Show archived and unpaid</label></div>
       <div class="list" id="list"></div>
       <div class="box fw-check">
@@ -78,6 +94,8 @@
   let pw = sessionStorage.getItem("hg-admin") || "";
   let orders = [];
   let selected = location.hash.slice(1) || null;
+  if (selected === "followup") selected = null;
+  let fuActive = false; // the follow-up view is showing in the right-hand panel
   let shownVersion = {};
   let timer = null;
 
@@ -114,7 +132,8 @@
     orders = data.orders;
     $("#gate").hidden = true; $("#app").hidden = false;
     renderList();
-    renderDetail();
+    if (location.hash === "#followup" && !fuActive) openFollowup().catch(() => {});
+    else if (!fuActive) renderDetail();
     clearTimeout(timer);
     if (orders.some((o) => o.status === "rendering" || o.status === "paid" || o.status === "card_saved" || o.printStatus === "preparing")) timer = setTimeout(() => load().catch(() => {}), 15000);
   }
@@ -128,7 +147,7 @@
   $("#list").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-id]");
     if (!b) return;
-    selected = b.dataset.id;
+    selected = b.dataset.id; fuActive = false;
     history.replaceState(null, "", `#${selected}`);
     renderList(); renderDetail();
   });
@@ -269,6 +288,128 @@
     } catch (ex) { out.innerHTML = `<p class="no">${esc(ex.message)}</p>`; }
     e.target.disabled = false;
   });
+
+  // ---------- Follow up on unpaid proofs ----------
+  // Lists every proof waiting on payment with whether the customer opened the email and the proof
+  // page. David writes one note, previews it, ticks who gets it and presses send. Nothing sends by itself.
+  let fu = null; // { proofs, emailError, defaultNote, defaultSubject, offerDays }
+  let fuTicked = new Set();
+  let fuDraft = null;
+  const day = (iso) => iso ? new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+  const emailSeen = (p) => {
+    const e = p.emailSeen?.event;
+    if (e === "clicked") return `<span class="seen yes">Clicked link</span>`;
+    if (e === "opened") return `<span class="seen yes">Opened</span>`;
+    if (e === "bounced" || e === "complained") return `<span class="seen bad">${e === "bounced" ? "Bounced" : "Marked spam"}</span>`;
+    if (e === "delivered" || e === "sent") return `<span class="seen no">Not opened</span>`;
+    return `<span class="seen no">No record</span>`;
+  };
+  const pageSeen = (p) => p.proofViews
+    ? `<span class="seen yes">Viewed${p.proofViews.count > 1 ? ` ${p.proofViews.count}×` : ""}</span><small>last ${day(p.proofViews.last)}</small>`
+    : `<span class="seen no">Not viewed</span>`;
+  const opened = (p) => !!p.proofViews || ["opened", "clicked"].includes(p.emailSeen?.event);
+
+  async function openFollowup() {
+    fuActive = true; selected = null; history.replaceState(null, "", "#followup"); renderList();
+    $("#detail").innerHTML = "<p>Loading unpaid proofs…</p>";
+    const res = await fetch("/api/admin?followup=1", { headers: { "x-admin-password": pw } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { $("#detail").innerHTML = `<p class="form-error">${esc(data.error || "Couldn't load.")}</p>`; return; }
+    fu = data;
+    fuTicked = new Set(fu.proofs.filter((p) => p.emailSeen?.event !== "bounced").map((p) => p.id));
+    fuDraft ??= { subject: fu.defaultSubject, note: fu.defaultNote, offer: true };
+    renderFollowup();
+  }
+
+  function renderFollowup() {
+    const ps = fu.proofs;
+    const nOpened = ps.filter(opened).length;
+    $("#detail").innerHTML = `
+      <h2 style="margin-bottom:.25rem">Follow up on unpaid proofs</h2>
+      <p class="hint">Everyone whose proof is waiting on them. Nothing is sent until you press send.</p>
+      <div class="fu-sum"><span><strong>${ps.length}</strong>unpaid proofs</span><span><strong>${nOpened}</strong>opened the email or proof</span><span><strong>${ps.length - nOpened}</strong>never opened</span></div>
+      ${fu.emailError ? `<p class="form-error">Email opens unavailable: ${esc(fu.emailError)}. Proof page views still show.</p>` : ""}
+      ${ps.length ? `
+      <div class="fu-picks"><span class="hint" style="align-self:center">Tick:</span>
+        <button data-pick="all">Everyone</button><button data-pick="opened">Opened, didn't buy</button><button data-pick="unopened">Never opened</button><button data-pick="none">Nobody</button></div>
+      <div class="fu-wrap"><table class="fu-table">
+        <thead><tr><th></th><th></th><th>Customer</th><th>Proof sent</th><th>Email</th><th>Proof page</th><th>Follow-ups</th></tr></thead>
+        <tbody>${ps.map((p) => `<tr>
+          <td><input type="checkbox" data-tick="${p.id}" ${fuTicked.has(p.id) ? "checked" : ""} aria-label="Send to ${esc(p.name)}"></td>
+          <td><a href="#${p.id}" data-open="${p.id}"><img src="${esc(p.imageUrl)}" alt="" loading="lazy"></a></td>
+          <td><strong>${esc(p.name)}</strong><small>${esc(p.email)}</small><small>${p.status === "payment_due" ? "Approved, left at payment" : "Waiting on approval"}${p.versions > 1 ? ` · v${p.versions}` : ""}</small></td>
+          <td>${day(p.proofSentAt)}<small>${p.reminders.length ? `Reminders: ${p.reminders.map((k) => k === "day1" ? "day 1" : "day 3").join(", ")}` : "No reminders yet"}</small></td>
+          <td>${emailSeen(p)}</td>
+          <td>${pageSeen(p)}</td>
+          <td>${p.followups.length ? p.followups.map((f) => `${day(f.at)}${f.offer ? " + gift card" : ""}`).join("<br>") : "<small>None</small>"}${p.offer ? `<small>Offer open until ${day(p.offer.until)}</small>` : ""}</td>
+        </tr>`).join("")}</tbody>
+      </table></div>
+      <p class="hint">Email opens come from Resend and only show when open tracking is on for burinandco.com. Proof page views are counted on the site (from Dec 15 on).</p>
+
+      <div class="box" style="margin-top:1.25rem">
+        <h3>Your note</h3>
+        <label class="label" for="fu-subject">Subject</label>
+        <input type="text" id="fu-subject" maxlength="150" value="${esc(fuDraft.subject)}">
+        <label class="label" for="fu-note" style="margin-top:.75rem">Message <span class="hint">Starts with their first name. {subject} becomes "car", "truck" and so on. Under it: their drawing, then a button to the proof.</span></label>
+        <textarea id="fu-note" rows="9" maxlength="3000">${esc(fuDraft.note)}</textarea>
+        <label style="display:flex;gap:.5rem;align-items:flex-start;margin-top:.75rem"><input type="checkbox" id="fu-offer" ${fuDraft.offer ? "checked" : ""}>
+          <span><strong>Add the gift card offer.</strong> <span class="hint">Pay within ${fu.offerDays} days of this email and we email them a printable 5 × 7 card with their drawing to give on Christmas. No price change.</span></span></label>
+        <div class="actions">
+          <button class="btn secondary" id="fu-preview-btn">Preview email</button>
+          <button class="btn" id="fu-send">Send to ${fuTicked.size} ticked</button>
+          <button class="btn secondary" id="fu-reset">Reset to the standard note</button>
+        </div>
+        <p class="form-error" id="fu-err" role="alert"></p>
+        <p id="fu-done" class="hint"></p>
+        <p class="hint" id="fu-preview-to"></p>
+        <iframe id="fu-preview" title="Email preview" hidden></iframe>
+      </div>` : `<p>No unpaid proofs right now.</p>`}`;
+  }
+
+  const fuSave = () => { if ($("#fu-note")) fuDraft = { subject: $("#fu-subject").value, note: $("#fu-note").value, offer: $("#fu-offer").checked }; };
+  $("#detail").addEventListener("input", (e) => { if (e.target.closest("#fu-subject, #fu-note")) fuSave(); });
+  $("#detail").addEventListener("change", (e) => {
+    const t = e.target.closest("[data-tick]");
+    if (t) { t.checked ? fuTicked.add(t.dataset.tick) : fuTicked.delete(t.dataset.tick); $("#fu-send").textContent = `Send to ${fuTicked.size} ticked`; }
+    if (e.target.id === "fu-offer") fuSave();
+  });
+  $("#detail").addEventListener("click", async (e) => {
+    if (!fu || !$("#fu-note") && !e.target.closest("[data-pick]")) return;
+    const pickBtn = e.target.closest("[data-pick]");
+    if (pickBtn) {
+      fuSave();
+      const k = pickBtn.dataset.pick;
+      fuTicked = new Set(fu.proofs.filter((p) => k === "all" ? true : k === "opened" ? opened(p) : k === "unopened" ? !opened(p) : false).map((p) => p.id));
+      renderFollowup(); return;
+    }
+    const openLink = e.target.closest("[data-open]");
+    if (openLink) { e.preventDefault(); fuActive = false; selected = openLink.dataset.open; history.replaceState(null, "", `#${selected}`); renderList(); renderDetail(); return; }
+    const err = $("#fu-err");
+    if (e.target.id === "fu-reset") { fuDraft = { subject: fu.defaultSubject, note: fu.defaultNote, offer: true }; renderFollowup(); return; }
+    if (e.target.id === "fu-preview-btn") {
+      fuSave(); err.textContent = "";
+      const id = [...fuTicked][0] || fu.proofs[0]?.id;
+      try {
+        const r = await api("POST", { action: "followup_preview", id, subject: fuDraft.subject, note: fuDraft.note, offer: fuDraft.offer });
+        $("#fu-preview-to").innerHTML = `Preview for <strong>${esc(r.to)}</strong> · Subject: <strong>${esc(r.subject)}</strong>`;
+        const f = $("#fu-preview"); f.hidden = false; f.srcdoc = r.html;
+      } catch (ex) { err.textContent = ex.message; }
+      return;
+    }
+    if (e.target.id === "fu-send") {
+      fuSave(); err.textContent = "";
+      const ids = [...fuTicked];
+      if (!ids.length) { err.textContent = "Tick at least one proof."; return; }
+      if (!confirm(`Email your note to ${ids.length} customer${ids.length === 1 ? "" : "s"}${fuDraft.offer ? " with the gift card offer" : ""}?`)) return;
+      e.target.disabled = true;
+      try {
+        const r = await api("POST", { action: "send_followups", ids, subject: fuDraft.subject, note: fuDraft.note, offer: fuDraft.offer });
+        await openFollowup();
+        $("#fu-done").textContent = `Sent to ${r.sent.length}.${r.failed.length ? ` Not sent to ${r.failed.length}: ${r.failed.map((f) => f.reason).join("; ")}.` : ""}`;
+      } catch (ex) { err.textContent = ex.message; e.target.disabled = false; }
+    }
+  });
+  $("#fu-open").addEventListener("click", () => openFollowup().catch((ex) => { $("#detail").innerHTML = `<p class="form-error">${esc(ex.message)}</p>`; }));
 
   $("#show-all").addEventListener("change", () => load().catch(() => {}));
   $("#gate").addEventListener("submit", (e) => {
