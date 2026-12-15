@@ -24,3 +24,9 @@
   for = "/*.js"
   [headers.values]
     Cache-Control = "public, max-age=0, must-revalidate"
+
+# Temporary: lets Ads Manager fetch the replacement ad images. Not for merging.
+[[headers]]
+  for = "/ads-tmp/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
