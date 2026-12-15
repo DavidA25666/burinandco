@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Your gift card · Burin & Co.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/ops.css">
+<style>
+  /* A 5 x 7 in card (fits an A7 envelope), centered on letter paper with a dashed trim guide. */
+  .page { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 2rem; padding-block: 2rem 4rem; align-items: start; }
+  .sheet { background: #fff; border: 1px solid var(--line); padding: 1.5rem; display: grid; place-items: center; }
+  .card { width: 5in; height: 7in; max-width: 100%; aspect-ratio: 5 / 7; height: auto; box-sizing: border-box; outline: 1px dashed #b9b3a7; outline-offset: 0;
+    background: #FDFCF8; display: flex; flex-direction: column; align-items: center; text-align: center; padding: .42in .38in .34in; }
+  .card .for { font: 500 .62rem/1.2 var(--body); letter-spacing: .24em; text-transform: uppercase; color: #6b655b; min-height: 1.2em; }
+  .card h1 { font: 400 1.55rem/1.1 var(--display); margin: .35rem 0 .3rem; }
+  .card .rule { width: 2.2rem; height: 1px; background: var(--brass); margin: .2rem auto .55rem; }
+  .card figure { margin: 0; flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 0; }
+  .card figure img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .card .line { font: 400 italic .92rem/1.35 var(--display); margin: .55rem 0 .2rem; max-width: 3.9in; }
+  .card .msg { font: 400 .82rem/1.4 var(--body); color: #3c3832; min-height: 1em; white-space: pre-line; max-width: 3.9in; }
+  .card .from { font: 400 italic .95rem/1.2 var(--display); margin-top: .35rem; min-height: 1em; }
+  .card .mark { font: 500 .6rem/1 var(--body); letter-spacing: .3em; text-transform: uppercase; margin-top: .55rem; color: #3c3832; }
+  .side .field { margin-bottom: 1rem; }
+  .side textarea { min-height: 4.5rem; }
+  @media (max-width: 860px) { .page { grid-template-columns: 1fr; } .side { order: -1; } }
+  @media print {
+    @page { size: letter portrait; margin: 0; }
+    body { background: #fff; }
+    .site-head, .side, .no-print { display: none !important; }
+    .page, .wrap { display: block; padding: 0; margin: 0; max-width: none; }
+    .sheet { border: 0; padding: 0; height: 11in; display: flex; align-items: center; justify-content: center; }
+    .card { width: 5in; height: 7in; }
+  }
+</style>
+</head>
+<body>
+<header class="site-head"><div class="wrap"><a class="brand" href="/">Burin &amp; Co.</a></div></header>
+<main class="wrap page" id="page">
+  <div class="sheet">
+    <div class="card" id="card">
+      <p class="for" id="c-for"></p>
+      <h1 id="c-title">A portrait is on its way</h1>
+      <div class="rule"></div>
+      <figure><img id="c-img" alt=""></figure>
+      <p class="line" id="c-line"></p>
+      <p class="msg" id="c-msg"></p>
+      <p class="from" id="c-from"></p>
+      <p class="mark">Burin &amp; Co.</p>
+    </div>
+  </div>
+  <aside class="side">
+    <h2 style="font-size:1.6rem">Your gift card</h2>
+    <p>Something to give on the day while the framed print is made and shipped. Fill in the lines, then print on letter paper and trim along the dashed line. It fits a standard 5 × 7 envelope.</p>
+    <div class="field"><label class="label" for="to">To</label><input type="text" id="to" maxlength="40" placeholder="For example: Dad"></div>
+    <div class="field"><label class="label" for="msg">Message (optional)</label><textarea id="msg" maxlength="160" placeholder="For example: Merry Christmas. The real one is on its way."></textarea></div>
+    <div class="field"><label class="label" for="from">From</label><input type="text" id="from" maxlength="40" placeholder="For example: Love, Sarah"></div>
+    <div class="actions" style="display:flex;gap:.75rem"><button class="btn" id="print">Print the card</button></div>
+    <p class="form-error" id="err" role="alert"></p>
+  </aside>
+</main>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const $ = (s) => document.getElementById(s);
+  fetch(`/api/gift-card?o=${encodeURIComponent(q.get("o") || "")}&t=${encodeURIComponent(q.get("t") || "")}`)
+    .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.error); return d; })
+    .then((d) => {
+      $("c-img").src = d.imageUrl;
+      $("c-img").alt = `Drawing of the ${d.subject || "portrait"}`;
+      $("c-line").textContent = `A hand-framed ${String(d.style).toLowerCase()} portrait, printed on cotton rag, is being made for you.`;
+      const sync = () => {
+        $("c-for").textContent = $("to").value.trim() ? `For ${$("to").value.trim()}` : "";
+        $("c-msg").textContent = $("msg").value.trim();
+        $("c-from").textContent = $("from").value.trim();
+      };
+      ["to", "msg", "from"].forEach((id) => $(id).addEventListener("input", sync));
+      sync();
+      $("print").onclick = () => window.print();
+    })
+    .catch((e) => { $("page").innerHTML = `<div><h1>Gift card not found</h1><p>${String(e.message || "This link isn't valid.").replace(/</g, "&lt;")}</p></div>`; });
+})();
+</script>
+</body>
+</html>

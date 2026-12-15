@@ -7,6 +7,7 @@ import { triggerRender } from "./render-trigger.mts";
 import { sendPurchase } from "./meta.mts";
 import { notifyOwner, sendEmail, button, esc } from "./email.mts";
 import { SIZES, FRAMES, styleInfo, customerSubject } from "./catalog.mts";
+import { earnGiftCard, deliverGiftCard } from "./followup.mts";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
@@ -69,11 +70,14 @@ export async function handleCompletedSession(origin: string, s: any) {
     // Free-proof orders give their shipping address on the payment page.
     if (!order.shipping?.address?.line1) saveShipping(order, s);
     log(order, `Paid ${money(s.amount_total)} on approval (payment page)`);
+    // Paid within the follow-up's offer window: they get the printable gift card.
+    const gift = earnGiftCard(order);
     await sendPurchase(order);
     await saveOrder(order);
+    if (gift) await deliverGiftCard(origin, order);
     await notifyOwner(
       `Approved and paid: ${order.customer.name}'s portrait is ready to print`,
-      `<p>${esc(order.customer.name)} approved version ${order.renders.length} and paid ${money(s.amount_total)}. Download the print file and order it from the print lab, then mark it sent in your dashboard.</p>${button(`${origin}/admin.html#${order.id}`, "Open dashboard")}`,
+      `<p>${esc(order.customer.name)} approved version ${order.renders.length} and paid ${money(s.amount_total)}.${gift ? " They paid in time for the gift-card offer, so the printable gift card was emailed to them." : ""} Download the print file and order it from the print lab, then mark it sent in your dashboard.</p>${button(`${origin}/admin.html#${order.id}`, "Open dashboard")}`,
     );
     return;
   }
